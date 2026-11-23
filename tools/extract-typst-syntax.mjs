@@ -8,7 +8,10 @@
  * T3: Typst has no specification. Its authority is the compiler's behaviour at
  * a pinned version (canon FA-1, the Typst row of format_authorities: v0.15.1,
  * commit 9dfd3a08500b7896045f907433cf7b4b02434fad). Every row records Typst's
- * implementation at that version, and the generated header says so.
+ * implementation at that version, and the generated header says so. Where
+ * Typst's source calls into Rust's standard library, the row also cites that
+ * library's source at tag 1.95.0, the toolchain Typst's release workflow
+ * installs (the Typst row's second source, T4: P-9).
  *
  * Usage:
  *   node tools/extract-typst-syntax.mjs           write both files
@@ -17,9 +20,11 @@
  *
  * Reads (T4: DS2-28 — the texts stay in the internal repo, as the ODF schemas
  * do for tools/extract-odf-grammar.mjs; the run HARD-STOPS if any file's sha256
- * differs from the value spec/typst/PROVENANCE.md records for it):
+ * differs from the value its root's PROVENANCE.md records for it):
  *   ../odf-kit-internal/spec/typst/PROVENANCE.md
- *   ../odf-kit-internal/spec/typst/v0.15.1/<each file a row cites>
+ *   ../odf-kit-internal/spec/typst/v0.15.1/<each Typst file a row cites>
+ *   ../odf-kit-internal/spec/rust/PROVENANCE.md
+ *   ../odf-kit-internal/spec/rust/1.95.0/<each Rust file a row cites>
  *
  * Writes (T4: DS2-28):
  *   spec/typst-syntax.json   the rows
@@ -40,7 +45,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T4: bump on any change that alters the generated output.
-const EXTRACTOR_VERSION = "1.0.0";
+const EXTRACTOR_VERSION = "1.1.0";
 const EXTRACTOR_NAME = "tools/extract-typst-syntax.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -54,8 +59,27 @@ const PIN = {
   texts: "odf-kit-internal/spec/typst/v0.15.1/",
   provenance: "odf-kit-internal/spec/typst/PROVENANCE.md",
 };
-const TEXT_DIR = join(INTERNAL, "spec", "typst", PIN.version);
-const PROVENANCE = join(INTERNAL, "spec", "typst", "PROVENANCE.md");
+
+// The two sets of texts a source can be under, each named by its path under
+// odf-kit-internal (a source's `root`). `pinned` is the line its
+// PROVENANCE.md must hold, so a re-pin of either stops the run.
+// T4: canon's Typst row, its two `sources:` entries; P-8, P-9.
+const TYPST_ROOT = "spec/typst/v0.15.1/";
+const RUST_ROOT = "spec/rust/1.95.0/";
+const ROOTS = {
+  [TYPST_ROOT]: {
+    name: "Typst",
+    tag: PIN.version,
+    provenance: "spec/typst/PROVENANCE.md",
+    pinned: `- tag: \`${PIN.version}\`, commit \`${PIN.commit}\``,
+  },
+  [RUST_ROOT]: {
+    name: "Rust's standard library",
+    tag: "1.95.0",
+    provenance: "spec/rust/PROVENANCE.md",
+    pinned: "- tag: `1.95.0`",
+  },
+};
 
 const CHECK = process.argv.includes("--check");
 
@@ -85,9 +109,10 @@ const CONTEXTS = [
 const WRITERS = ["as-is", "escape", "other-form", "leave-out"];
 
 // ---------------------------------------------------------------------------
-// Source files (paths under spec/typst/v0.15.1/)
+// Source files
 // ---------------------------------------------------------------------------
 
+// Under spec/typst/v0.15.1/.
 const LEXER = "crates/typst-syntax/src/lexer.rs";
 const PARSER = "crates/typst-syntax/src/parser.rs";
 const AST = "crates/typst-syntax/src/ast.rs";
@@ -97,8 +122,35 @@ const LINK = "crates/typst-library/src/model/link.rs";
 const COLOR = "crates/typst-library/src/visualize/color.rs";
 const SYNTAX_DOC = "docs/content/reference/language/syntax.typ";
 const SCRIPTING_DOC = "docs/content/reference/language/scripting.typ";
+const AUTO = "crates/typst-library/src/foundations/auto.rs";
+const CAST = "crates/typst-library/src/foundations/cast.rs";
+const INT = "crates/typst-library/src/foundations/int.rs";
+const SCOPE = "crates/typst-library/src/foundations/scope.rs";
+const VALUE = "crates/typst-library/src/foundations/value.rs";
+const ABS = "crates/typst-library/src/layout/abs.rs";
+const ALIGN = "crates/typst-library/src/layout/align.rs";
+const CONTAINER = "crates/typst-library/src/layout/container.rs";
+const GRID = "crates/typst-library/src/layout/grid/mod.rs";
+const LENGTH = "crates/typst-library/src/layout/length.rs";
+const LAYOUT = "crates/typst-library/src/layout/mod.rs";
+const PAGE = "crates/typst-library/src/layout/page.rs";
+const LIBRARY = "crates/typst-library/src/lib.rs";
+const HEADING = "crates/typst-library/src/model/heading.rs";
+const TABLE = "crates/typst-library/src/model/table.rs";
+const REALIZE = "crates/typst-realize/src/lib.rs";
+const RELEASE = ".github/workflows/release.yml";
 
-const src = (file, lines) => ({ file, lines });
+// Under spec/rust/1.95.0/.
+const CHAR_METHODS = "library/core/src/char/methods.rs";
+const CONVERT = "library/core/src/convert/mod.rs";
+const CONVERT_NUM = "library/core/src/convert/num.rs";
+const NUM = "library/core/src/num/mod.rs";
+const NICHE = "library/core/src/num/niche_types.rs";
+const NONZERO = "library/core/src/num/nonzero.rs";
+const UINT = "library/core/src/num/uint_macros.rs";
+
+const src = (file, lines) => ({ root: TYPST_ROOT, file, lines });
+const rs = (file, lines) => ({ root: RUST_ROOT, file, lines });
 
 // ---------------------------------------------------------------------------
 // Literal parsers: each reads a set the source writes as a literal list
@@ -143,8 +195,44 @@ const HEX = [...DIGITS, ..."abcdef", ..."ABCDEF"];
 const NEWLINES = ["\n", "\u000B", "\u000C", "\r", "\u0085", "\u2028", "\u2029"];
 
 // R2: the source's space_or_end (lexer.rs:658-663), in words.
-const SPACE_OR_END =
-  "the end of the input, a character Rust's char::is_whitespace accepts, or the start of a comment, // or /*";
+const IS_WHITESPACE = "a character Rust's char::is_whitespace accepts";
+const SPACE_OR_END = `the end of the input, ${IS_WHITESPACE}, or the start of a comment, // or /*`;
+// T4: DS2-39 — the writer's white space: never narrower than Rust's, whatever
+// Unicode version either side has.
+const WRITER_SPACE_OR_END = SPACE_OR_END.replace(
+  IS_WHITESPACE,
+  "U+0020, U+0009 to U+000D or any character above U+007F",
+);
+// Rust 1.95.0's char::is_whitespace: U+0020 and U+0009 to U+000D, or a
+// character above U+007F in its White_Space table.
+const IS_WHITESPACE_SOURCE = rs(CHAR_METHODS, "893-898");
+
+// The arguments the positive-integer writer writes into, each declared
+// NonZeroUsize: a table's columns, through TrackSizings' count arm; a table
+// cell's colspan and rowspan; a heading's depth. And the one cast they meet.
+const NON_ZERO_USIZE_ARGUMENTS = [
+  src(TABLE, "137-141"),
+  src(GRID, "455-463"),
+  src(TABLE, "747-753"),
+  src(HEADING, "105-106"),
+];
+const NON_ZERO_USIZE_CAST = src(INT, "556-567");
+// Rust 1.95.0: try_into is the target's TryFrom (convert/mod.rs); i64 to usize
+// is bounded below only on a 64-bit target (lower_bounded, applied by rev! at
+// convert/num.rs:471), and below and above on a 16- or 32-bit one
+// (both_bounded, applied at 424 and 447).
+const I64_TO_USIZE = [
+  rs(CONVERT, "811-821"),
+  rs(CONVERT_NUM, "262-282"),
+  rs(CONVERT_NUM, "308-330"),
+  rs(CONVERT_NUM, "364-368"),
+  rs(CONVERT_NUM, "408-409"),
+  rs(CONVERT_NUM, "424"),
+  rs(CONVERT_NUM, "430-431"),
+  rs(CONVERT_NUM, "447"),
+  rs(CONVERT_NUM, "455-456"),
+  rs(CONVERT_NUM, "471"),
+];
 
 /**
  * Each row (T4: DS2-28): id, context, chars, when, effect, writer, source,
@@ -256,6 +344,65 @@ const ROWS = [
     source: [src(LEXER, "883"), src(PARSER, "610-621")],
     basis: "DS2-13",
   },
+  {
+    id: "length.page-size",
+    context: "bare-length",
+    chars: [],
+    when: "the value given to page's width or height, each declared Smart<Length> (page.rs:81-88, 97-103): it takes auto or a length (auto.rs:241-243, 255-262; value.rs:592-595, 622); pt, mm, cm and in make a length (value.rs:100-106; abs.rs:242-245; length.rs:207-210), and a ratio (%, value.rs:111), a relative length or a fraction (fr, value.rs:110) is not one and is refused",
+    effect:
+      "the page's width or height; anything else is an error that lists what was expected and the type found (cast.rs:309-335; auto.rs:233-235)",
+    writer: "as-is",
+    source: [
+      src(PAGE, "81-88"),
+      src(PAGE, "97-103"),
+      src(AUTO, "232-243"),
+      src(AUTO, "255-262"),
+      src(VALUE, "100-113"),
+      src(VALUE, "592-595"),
+      src(VALUE, "622"),
+      src(ABS, "242-245"),
+      src(LENGTH, "207-210"),
+      src(CAST, "309-335"),
+    ],
+    basis: "DS2-12; DS2-13; DS2-14; DS2-15",
+  },
+  {
+    id: "length.page-margin",
+    context: "bare-length",
+    chars: [],
+    when: "the value given to page's margin, declared Smart<Margin<Smart<Rel<Length>>>> (page.rs:166-168): auto, or one value for all four sides, or a dictionary whose top, bottom, left and right (and rest, x, y, inside, outside) each take one value (page.rs:667-707); each value is auto or a Rel<Length>, which takes a length, a ratio or a relative length (auto.rs:255-262; value.rs:625-629); the page's docs say the values should be relative lengths or auto (page.rs:151)",
+    writerWhen: "the margin is a length; a margin given in % is left out",
+    choice: "DS2-18",
+    effect: "the page's margin on the sides given",
+    writer: "as-is",
+    source: [
+      src(PAGE, "145-151"),
+      src(PAGE, "166-168"),
+      src(PAGE, "622-634"),
+      src(PAGE, "667-707"),
+      src(AUTO, "255-262"),
+      src(VALUE, "625-629"),
+    ],
+    basis: "DS2-12; DS2-13; DS2-14; DS2-15; DS2-18",
+  },
+  {
+    id: "length.table-column",
+    context: "bare-length",
+    chars: [],
+    when: "an item of the array given to table's columns (table.rs:139-141): each is cast to Sizing (grid/mod.rs:462), which takes auto, a Rel<Length> or an Fr (container.rs:468-479, 511-521), so auto, a length, a ratio, a relative length (value.rs:625-629) or a fraction (value.rs:630; auto.rs:48-49); the grid's docs list the same three kinds of track size (grid/mod.rs:39-58)",
+    effect: "the column's width",
+    writer: "as-is",
+    source: [
+      src(TABLE, "139-141"),
+      src(GRID, "39-58"),
+      src(GRID, "455-463"),
+      src(CONTAINER, "468-479"),
+      src(CONTAINER, "511-521"),
+      src(AUTO, "48-49"),
+      src(VALUE, "625-630"),
+    ],
+    basis: "DS2-12; DS2-13; DS2-14; DS2-15",
+  },
 
   // ── Font size ───────────────────────────────────────────────────────
   {
@@ -294,19 +441,65 @@ const ROWS = [
     context: "positive-integer",
     chars: DIGITS,
     when: "ASCII digits with no ., exponent or suffix, whose value a 64-bit signed integer holds (lexer.rs:976, 1005-1013)",
+    writerWhen: "from 1 to 2^32 − 1",
+    choice: "DS2-40",
     effect: "an integer (lexer.rs:1054-1057)",
     writer: "as-is",
     source: [src(LEXER, "976"), src(LEXER, "1005-1013"), src(LEXER, "1054-1057")],
+    basis: "DS2-40",
   },
   {
     id: "integer.overflow",
     context: "positive-integer",
     chars: [],
     when: "ASCII digits with no ., exponent or suffix, whose value is above what a 64-bit signed integer holds",
+    writerWhen: "above 2^32 − 1",
+    choice: "DS2-40",
     effect: "read as a float, not an integer (lexer.rs:1005-1013, 1056)",
     writer: "leave-out",
     source: [src(LEXER, "1005-1013"), src(LEXER, "1054-1057")],
-    basis: "DS2-11",
+    basis: "DS2-11; DS2-40",
+  },
+  {
+    id: "integer.not-positive",
+    context: "positive-integer",
+    chars: [],
+    when: "zero or a negative given to one of the four arguments the writer writes an integer into, each declared NonZeroUsize: a table's columns, as a count (table.rs:137-141, through the count arm of TrackSizings, grid/mod.rs:455-463), a table cell's colspan and rowspan (table.rs:747-753), and a heading's depth (heading.rs:105-106)",
+    effect:
+      "the cast reads the value as a 64-bit signed integer and converts it to usize, then to NonZeroUsize (int.rs:556-567); a negative fails the first conversion on a 16-, 32- or 64-bit target (convert/num.rs:262-282, 308-330) and zero fails the second (convert/num.rs:542-559, 567; num/nonzero.rs:401-404; num/niche_types.rs:129), and for a value <= 0 either failure is the error \"number must be positive\" (int.rs:562-563)",
+    writer: "leave-out",
+    source: [
+      ...NON_ZERO_USIZE_ARGUMENTS,
+      NON_ZERO_USIZE_CAST,
+      ...I64_TO_USIZE,
+      rs(CONVERT_NUM, "542-559"),
+      rs(CONVERT_NUM, "567"),
+      rs(NONZERO, "396-405"),
+      rs(NICHE, "129"),
+    ],
+    basis: "DS2-11; P-9",
+  },
+  {
+    id: "integer.too-large",
+    context: "positive-integer",
+    chars: [],
+    when: "a positive integer given to one of those four arguments that is above usize::MAX of the target Typst was built for: on a 16- or 32-bit target the conversion from a 64-bit signed integer to usize fails above usize::MAX (convert/num.rs:308-330, applied at 424 and 447; num/mod.rs:1336-1344, 1367-1375; num/uint_macros.rs:51); on a 64-bit target that conversion has no upper test (convert/num.rs:262-282, applied at 471), so the cast refuses no positive integer",
+    writerWhen: "above 2^32 − 1",
+    choice: "DS2-40",
+    effect:
+      "on a 16- or 32-bit target, the error \"number too large\" (int.rs:564-565); on a 64-bit target, no error from this cast",
+    writer: "leave-out",
+    source: [
+      ...NON_ZERO_USIZE_ARGUMENTS,
+      NON_ZERO_USIZE_CAST,
+      ...I64_TO_USIZE,
+      rs(NUM, "1336-1344"),
+      rs(NUM, "1367-1375"),
+      rs(NUM, "1398-1406"),
+      rs(UINT, "40"),
+      rs(UINT, "51"),
+    ],
+    basis: "DS2-11; DS2-40; P-9",
   },
 
   // ── Label ───────────────────────────────────────────────────────────
@@ -476,6 +669,8 @@ const ROWS = [
     context: "markup-text",
     chars: ["/"],
     when: `the next character is / or * (lexer.rs:102-103; inside a run of text, 626), which also keeps http:// and https:// from starting a link (490-491); or at line start, followed by ${SPACE_OR_END} (517, 658-663; parser.rs:122)`,
+    writerWhen: `the next character is / or *; or at line start, followed by ${WRITER_SPACE_OR_END}`,
+    choice: "DS2-39",
     effect: "a line or block comment, a link, or a term-list marker",
     writer: "escape",
     source: [
@@ -485,16 +680,17 @@ const ROWS = [
       src(LEXER, "626"),
       src(LEXER, "658-663"),
       src(PARSER, "119-130"),
+      IS_WHITESPACE_SOURCE,
     ],
-    basis: "R2",
+    basis: "R2; DS2-39",
   },
   {
     id: "markup.dash",
     context: "markup-text",
     chars: ["-"],
     when: `next is - or ? (lexer.rs:496-498); or next is a character Rust's char::is_numeric accepts and the previous output character is not ASCII alphanumeric (499, 621-632; ast.rs:639-646); or at line start, followed by ${SPACE_OR_END} (515, 658-663; parser.rs:120)`,
-    writerWhen: `next is - or ?; or next is an ASCII digit or any character above U+007F and the previous output character is not ASCII alphanumeric; or at line start, followed by ${SPACE_OR_END}`,
-    choice: "DS2-38",
+    writerWhen: `next is - or ?; or next is an ASCII digit or any character above U+007F and the previous output character is not ASCII alphanumeric; or at line start, followed by ${WRITER_SPACE_OR_END}`,
+    choice: "DS2-38; DS2-39",
     effect: "a shorthand (-- an en dash, --- an em dash, -? a soft hyphen, - before a digit U+2212) or a list marker",
     writer: "escape",
     source: [
@@ -504,14 +700,20 @@ const ROWS = [
       src(LEXER, "658-663"),
       src(AST, "639-646"),
       src(PARSER, "119-130"),
+      // Rust 1.95.0's char::is_numeric: an ASCII digit, or a character above
+      // U+007F in its N table.
+      rs(CHAR_METHODS, "1047-1052"),
+      IS_WHITESPACE_SOURCE,
     ],
-    basis: "R2; DS2-38",
+    basis: "R2; DS2-38; DS2-39",
   },
   {
     id: "markup.dot",
     context: "markup-text",
     chars: ["."],
     when: `the next two characters are .. (lexer.rs:495, 628); or after ASCII digits at line start whose value an unsigned 64-bit integer holds, followed by ${SPACE_OR_END} (518, 564-573, 658-663; parser.rs:121)`,
+    writerWhen: `the next two characters are ..; or after ASCII digits at line start whose value an unsigned 64-bit integer holds, followed by ${WRITER_SPACE_OR_END}`,
+    choice: "DS2-39",
     effect: "an ellipsis shorthand (ast.rs:639-646) or an enum marker",
     writer: "escape",
     source: [
@@ -522,8 +724,9 @@ const ROWS = [
       src(LEXER, "658-663"),
       src(AST, "639-646"),
       src(PARSER, "119-130"),
+      IS_WHITESPACE_SOURCE,
     ],
-    basis: "R2",
+    basis: "R2; DS2-39",
   },
   {
     id: "markup.equals",
@@ -534,18 +737,20 @@ const ROWS = [
     choice: "DS2-19",
     effect: "a heading marker; otherwise text (lexer.rs:513; parser.rs:126-130)",
     writer: "escape",
-    source: [src(LEXER, "511-514"), src(LEXER, "658-663"), src(PARSER, "119-130")],
-    basis: "R2; DS2-19",
+    source: [src(LEXER, "511-514"), src(LEXER, "658-663"), src(PARSER, "119-130"), IS_WHITESPACE_SOURCE],
+    basis: "R2; DS2-19; R11",
   },
   {
     id: "markup.plus",
     context: "markup-text",
     chars: ["+"],
     when: `at line start, followed by ${SPACE_OR_END} (lexer.rs:516, 658-663; parser.rs:121)`,
+    writerWhen: `at line start, followed by ${WRITER_SPACE_OR_END}`,
+    choice: "DS2-39",
     effect: "an enum marker",
     writer: "escape",
-    source: [src(LEXER, "516"), src(LEXER, "658-663"), src(PARSER, "119-130")],
-    basis: "R2",
+    source: [src(LEXER, "516"), src(LEXER, "658-663"), src(PARSER, "119-130"), IS_WHITESPACE_SOURCE],
+    basis: "R2; DS2-39",
   },
   {
     id: "markup.after-expression",
@@ -616,6 +821,24 @@ const ROWS = [
     source: [src(LEXER, "490-491"), src(LEXER, "510"), src(LEXER, "520"), src(PARSER, "126-130"), src(PARSER, "201-212")],
     basis: "DS2-35",
   },
+  {
+    id: "markup.list-after-list",
+    context: "markup-text",
+    chars: [],
+    when: "list items of one kind are joined into one list by the grouping rule for lists and enums: an item of the list's kind starts or continues the group, a space or a paragraph break may stand inside it, and any other element ends it; a style for the list's own element or for align also ends it (typst-realize lib.rs:1095-1099, 1104-1121, 130-149); a comment is trivia, not an element (kind.rs:369-378)",
+    writerWhen:
+      "since the last item of a list of the same kind in the same container, the serializer has written nothing but white space, comments and labels",
+    choice: "DS2-34",
+    effect: "the second list's items join the first list's: Typst makes one list where the document has two",
+    writer: "other-form",
+    source: [
+      src(REALIZE, "130-149"),
+      src(REALIZE, "1095-1099"),
+      src(REALIZE, "1104-1121"),
+      src(KIND, "369-378"),
+    ],
+    basis: "DS2-23; DS2-34",
+  },
 
   // ── Heading marker ──────────────────────────────────────────────────
   {
@@ -625,7 +848,33 @@ const ROWS = [
     when: `a run of = at line start, followed by ${SPACE_OR_END} (lexer.rs:511-514, 658-663; parser.rs:119)`,
     effect: "a heading marker; the heading's depth is the run's length (ast.rs:803-810)",
     writer: "as-is",
-    source: [src(LEXER, "511-514"), src(LEXER, "658-663"), src(PARSER, "119"), src(AST, "803-810")],
+    source: [
+      src(LEXER, "511-514"),
+      src(LEXER, "658-663"),
+      src(PARSER, "119"),
+      src(AST, "803-810"),
+      IS_WHITESPACE_SOURCE,
+    ],
+    basis: "DS2-22; R2",
+  },
+  {
+    id: "heading.function-form",
+    context: "heading-marker",
+    chars: [],
+    when: "a heading written in function form: depth is the field the = run sets (heading.rs:98-106); level is another field (78-96)",
+    effect:
+      "depth, one by default, is added to offset, zero by default (108-122), to give the level; a level that is set replaces offset + depth wherever the level is resolved (230-235): when it is synthesized (270-271), for the show-set size and spacing (278-289), for the counter step when numbering is on (301-307), and for the outline (333-335); the docs ask a heading made by hand to prefer depth (101-104)",
+    writer: "as-is",
+    source: [
+      src(HEADING, "78-96"),
+      src(HEADING, "98-106"),
+      src(HEADING, "108-122"),
+      src(HEADING, "230-235"),
+      src(HEADING, "270-271"),
+      src(HEADING, "278-289"),
+      src(HEADING, "301-307"),
+      src(HEADING, "333-335"),
+    ],
     basis: "DS2-22",
   },
   {
@@ -644,20 +893,39 @@ const ROWS = [
     id: "identifier.alignment",
     context: "identifier",
     chars: ["left", "right", "center", "start", "end"],
-    when: "in code, a word is lexed as an identifier and read as a variable (lexer.rs:941-953); none of these five is a keyword (1086-1111)",
-    effect: "a variable of that name",
+    when: "in code, a word is lexed as an identifier and read as a variable (lexer.rs:941-953); none of these five is a keyword (1086-1111); each is a global name that prelude binds to one of the five horizontal alignments (lib.rs:357-358, 387-391; align.rs:176-182, 295-304)",
+    effect:
+      "the horizontal alignment of that name, which align takes as its positional argument (align.rs:92-95)",
     writer: "as-is",
-    source: [src(LEXER, "941-953"), src(LEXER, "1086-1111")],
+    source: [
+      src(LEXER, "941-953"),
+      src(LEXER, "1086-1111"),
+      src(LIBRARY, "357-358"),
+      src(LIBRARY, "387-391"),
+      src(ALIGN, "92-95"),
+      src(ALIGN, "176-182"),
+      src(ALIGN, "295-304"),
+      src(SCOPE, "46-58"),
+    ],
     keywordsFrom: 1,
+    basis: "DS2-24",
   },
   {
     id: "identifier.other",
     context: "identifier",
     chars: [],
     when: "a word not among those of row identifier.alignment",
-    effect: "read as a variable of that name (lexer.rs:941-953); which names are bound is library code, not among the texts at the pin",
+    effect:
+      "read as a variable of that name (lexer.rs:941-953): it is looked up in the local scopes, then in the global scope (scope.rs:46-56), and a name found in neither is the error \"unknown variable\" (scope.rs:57, 421-425); the global scope is filled by eight modules' define calls, then math, pdf and html, then prelude (lib.rs:329-354), and prelude binds colours and colour constructors, range, the four directions and eight alignments (lib.rs:357-395); of the eight modules only layout's define is among the texts at the pin (layout/mod.rs:72-103), so they do not settle whether a word outside prelude is bound",
     writer: "leave-out",
-    source: [src(LEXER, "941-953")],
+    source: [
+      src(LEXER, "941-953"),
+      src(SCOPE, "46-58"),
+      src(SCOPE, "421-425"),
+      src(LIBRARY, "329-354"),
+      src(LIBRARY, "357-395"),
+      src(LAYOUT, "72-103"),
+    ],
     basis: "DS2-24",
   },
 ];
@@ -681,12 +949,14 @@ function read(path) {
 }
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-/** PROVENANCE.md's record: each top-level `- <path>` entry and the `- sha256:` under it. */
-function provenance() {
-  const record = read(PROVENANCE).toString("utf8");
-  if (!record.includes(`tag: \`${PIN.version}\`, commit \`${PIN.commit}\``)) {
-    fail(`PROVENANCE.md does not name tag ${PIN.version} at commit ${PIN.commit}`);
-  }
+/**
+ * A root's PROVENANCE.md record: each top-level `- <path>` entry and the
+ * `- sha256:` under it. Stops unless the record holds the root's pin line.
+ */
+function provenance(root) {
+  const { provenance: path, pinned } = ROOTS[root];
+  const record = read(join(INTERNAL, path)).toString("utf8");
+  if (!record.split("\n").includes(pinned)) fail(`${path} does not hold the line ${pinned}`);
   const shas = new Map();
   let current = null;
   for (const line of record.split("\n")) {
@@ -694,7 +964,7 @@ function provenance() {
     if (entry) current = entry[1];
     const sha = /^ {2}- sha256: ([0-9a-f]{64})$/.exec(line);
     if (sha && current !== null) {
-      if (shas.has(current)) fail(`PROVENANCE.md records ${current} twice`);
+      if (shas.has(current)) fail(`${path} records ${current} twice`);
       shas.set(current, sha[1]);
       current = null;
     }
@@ -702,32 +972,34 @@ function provenance() {
   return shas;
 }
 
-const recorded = provenance();
-const texts = new Map(); // file -> { sha256, lines: string[] }
-function text(file) {
-  if (texts.has(file)) return texts.get(file);
-  const want = recorded.get(file);
-  if (want === undefined) fail(`${file} has no sha256 in PROVENANCE.md`);
-  const bytes = read(join(TEXT_DIR, file));
+const recorded = Object.fromEntries(Object.keys(ROOTS).map((root) => [root, provenance(root)]));
+const texts = new Map(); // root + file -> { sha256, lines: string[] }
+function text(root, file) {
+  const key = root + file;
+  if (texts.has(key)) return texts.get(key);
+  if (!(root in ROOTS)) fail(`${file}: unknown root ${root}`);
+  const want = recorded[root].get(file);
+  if (want === undefined) fail(`${root}${file} has no sha256 in ${ROOTS[root].provenance}`);
+  const bytes = read(join(INTERNAL, root, file));
   const got = sha256(bytes);
-  if (got !== want) fail(`${file} sha256 ${got} != recorded ${want}`);
+  if (got !== want) fail(`${root}${file} sha256 ${got} != recorded ${want}`);
   const s = bytes.toString("utf8");
   // T4: a cited line is its bytes up to and including its LF; a CR would make
   // that definition ambiguous, so it stops the run.
-  if (s.includes("\r")) fail(`${file} holds a CR byte`);
-  if (!s.endsWith("\n")) fail(`${file} does not end with LF`);
+  if (s.includes("\r")) fail(`${root}${file} holds a CR byte`);
+  if (!s.endsWith("\n")) fail(`${root}${file} does not end with LF`);
   const t = { sha256: got, lines: s.slice(0, -1).split("\n") };
-  texts.set(file, t);
+  texts.set(key, t);
   return t;
 }
 
 /** The cited lines, each with its LF; stops on a range the file does not hold. */
-function cited({ file, lines }) {
+function cited({ root, file, lines }) {
   const m = /^([1-9][0-9]*)(?:-([1-9][0-9]*))?$/.exec(lines);
   if (!m) fail(`${file}: bad line range "${lines}"`);
   const a = Number(m[1]);
   const b = m[2] === undefined ? a : Number(m[2]);
-  const all = text(file).lines;
+  const all = text(root, file).lines;
   if (b <= a && m[2] !== undefined) fail(`${file}:${lines} is not an ascending range`);
   if (b > all.length) fail(`${file}:${lines} is outside the file's ${all.length} lines`);
   return all
@@ -755,8 +1027,12 @@ for (const r of ROWS) {
   if ((r.writerWhen === undefined) !== (r.choice === undefined)) {
     fail(`${r.id}: writerWhen and choice go together`);
   }
-  if (r.choice !== undefined && !/^(DS2-[1-9][0-9]*|R(10|[1-9]))$/.test(r.choice)) {
-    fail(`${r.id}: choice ${r.choice} is not a ruling ID`);
+  // T4: a choice names one ruling, or several joined by "; " (markup.dash: DS2-38; DS2-39).
+  if (r.choice !== undefined && !r.choice.split("; ").every((c) => /^(DS2-[1-9][0-9]*|R(1[01]|[1-9]))$/.test(c))) {
+    fail(`${r.id}: choice ${r.choice} is not a list of ruling IDs`);
+  }
+  for (const s of r.source) {
+    if (!(s.root in ROOTS)) fail(`${r.id}: ${s.file} has no known root`);
   }
   if (!r.source.length) fail(`${r.id}: no source`);
   for (const s of r.source) cited(s);
@@ -802,7 +1078,11 @@ for (const ch of stopSet) {
 // Build the output
 // ---------------------------------------------------------------------------
 
-const withSha = (s) => ({ file: s.file, lines: s.lines, sha256: sha256(cited(s)) });
+const withSha = (s) => ({ root: s.root, file: s.file, lines: s.lines, sha256: sha256(cited(s)) });
+
+// Why Rust's texts are at 1.95.0: the toolchain Typst's release workflow
+// installs at the pin (release.yml:48-49). T4: P-9.
+const TOOLCHAIN = src(RELEASE, "48-49");
 
 const rowsOut = ROWS.map((r) => ({
   id: r.id,
@@ -818,27 +1098,45 @@ const rowsOut = ROWS.map((r) => ({
 }));
 
 const usedFiles = [
-  ...new Set([...ROWS.flatMap((r) => r.source.map((s) => s.file)), TEXT_STOP_TABLE.source.file]),
-].sort();
+  ...new Map(
+    [...ROWS.flatMap((r) => r.source), TEXT_STOP_TABLE.source, TOOLCHAIN].map((s) => [s.root + s.file, s]),
+  ).values(),
+]
+  .map(({ root, file }) => ({ root, file }))
+  .sort((x, y) => (x.root + x.file < y.root + y.file ? -1 : x.root + x.file > y.root + y.file ? 1 : 0));
 
-const STATEMENT = `Every row records Typst's implementation at ${PIN.version} (commit ${PIN.commit}), read from its source code and reference documentation at that tag. It is T3 evidence of what that version does, not a specification (canon FA-1).`;
+const STATEMENT = `Every row records Typst's implementation at ${PIN.version} (commit ${PIN.commit}), read from its source code and reference documentation at that tag, and, where Typst's source calls into Rust's standard library, from that library's source at tag ${ROOTS[RUST_ROOT].tag}. It is T3 evidence of what that version does, not a specification (canon FA-1).`;
 
 const generated = {
-  notice: `GENERATED by ${EXTRACTOR_NAME} — regenerate (node ${EXTRACTOR_NAME}), never edit by hand. Rows quote no Typst code; see spec/NOTICE.md.`,
+  notice: `GENERATED by ${EXTRACTOR_NAME} — regenerate (node ${EXTRACTOR_NAME}), never edit by hand. Rows quote no Typst or Rust code; see spec/NOTICE.md.`,
   file: "typst-syntax.json",
   extractor: { name: EXTRACTOR_NAME, version: EXTRACTOR_VERSION },
   authority: { format: "Typst", kind: "implementation", tier: "T3", statement: STATEMENT },
   pin: PIN,
-  sources: usedFiles.map((file) => ({ file, sha256: text(file).sha256 })),
+  roots: [
+    {
+      root: TYPST_ROOT,
+      texts: `${ROOTS[TYPST_ROOT].name} at tag ${ROOTS[TYPST_ROOT].tag}, commit ${PIN.commit}`,
+      provenance: `odf-kit-internal/${ROOTS[TYPST_ROOT].provenance}`,
+    },
+    {
+      root: RUST_ROOT,
+      texts: `the parts of ${ROOTS[RUST_ROOT].name} that Typst's source at ${PIN.version} relies on, at tag ${ROOTS[RUST_ROOT].tag}: the toolchain Typst's release workflow installs`,
+      provenance: `odf-kit-internal/${ROOTS[RUST_ROOT].provenance}`,
+      toolchain: withSha(TOOLCHAIN),
+    },
+  ],
+  sources: usedFiles.map(({ root, file }) => ({ root, file, sha256: text(root, file).sha256 })),
   contexts: CONTEXTS,
   conventions: {
-    file: `a path under ${PIN.texts}`,
+    root: `the texts the file is under, a path under odf-kit-internal: ${TYPST_ROOT} or ${RUST_ROOT}`,
+    file: "a path under the source's root",
     lines: "a 1-based, inclusive line range a-b, or one line a",
     sha256: "the sha256 of the UTF-8 bytes of exactly the cited lines, each with its terminating LF",
     chars: "the characters or sequences the row is about; empty where the condition is on the whole value",
     when: "the source's condition, as the cited lines give it",
     writerWhen:
-      "present only where the writer acts on more than `when`; `choice` names the ruling that chose it",
+      "present only where the writer's condition differs from `when`; `choice` names the ruling or rulings that chose it, joined by \"; \"",
     writer: "what the writer does: as-is, escape, other-form or leave-out",
     literal:
       "present only where the source writes the set as a literal list: the set as the tool parsed it from the first source's lines",
@@ -868,6 +1166,16 @@ function show(s) {
 }
 const cell = (s) => s.replace(/\|/g, "\\|");
 
+/** The fewest trailing path segments that name the file among the files used (lib.rs, mod.rs). */
+function shortName(file) {
+  const parts = file.split("/");
+  for (let k = 1; k < parts.length; k++) {
+    const tail = parts.slice(-k).join("/");
+    if (usedFiles.filter((u) => u.file === tail || u.file.endsWith("/" + tail)).length === 1) return tail;
+  }
+  return file;
+}
+
 function markdown() {
   const out = [];
   const add = (...lines) => out.push(...lines);
@@ -880,9 +1188,14 @@ function markdown() {
     `**Pin:** Typst ${PIN.version}, commit \`${PIN.commit}\`. Texts: \`${PIN.texts}\`, checked against \`${PIN.provenance}\`.`,
     "",
   );
+  const rust = generated.roots[1];
+  add(
+    `**Rust:** ${rust.texts} (\`${rust.toolchain.file}:${rust.toolchain.lines}\` among the Typst texts, \`${rust.toolchain.sha256.slice(0, 12)}\`). Texts: \`odf-kit-internal/${rust.root}\`, checked against \`${rust.provenance}\`. A source under them is marked (Rust).`,
+    "",
+  );
   add(`**Authority:** ${STATEMENT}`, "");
   add(
-    "Rows quote no Typst code. A source is a file under the pinned texts, a line range, and the sha256 of exactly those lines (each with its LF). `chars` is empty where the condition is on the whole value. Where the writer acts on more than the source's condition, the row also gives the writer's condition and the ruling that chose it.",
+    "Rows quote no Typst or Rust code. A source is a file under one of the two roots, a line range, and the sha256 of exactly those lines (each with its LF). `chars` is empty where the condition is on the whole value. Where the writer's condition differs from the source's, the row also gives the writer's condition and the ruling that chose it.",
     "",
   );
   add(`${rowsOut.length} rows in ${CONTEXTS.length} contexts.`);
@@ -898,7 +1211,10 @@ function markdown() {
       when += `<br>**Effect:** ${cell(r.effect)}`;
       if (r.literal !== undefined) when += `<br>**Literal set parsed:** ${r.literal.map(show).join(" ")}`;
       const sources = r.source
-        .map((s) => `\`${s.file.split("/").pop()}:${s.lines}\` \`${s.sha256.slice(0, 12)}\``)
+        .map(
+          (s) =>
+            `\`${shortName(s.file)}:${s.lines}\` \`${s.sha256.slice(0, 12)}\`${s.root === RUST_ROOT ? " (Rust)" : ""}`,
+        )
         .join("<br>");
       add(`| \`${r.id}\` | ${chars} | ${when} | ${r.writer} | ${sources} |`);
     }
@@ -911,8 +1227,8 @@ function markdown() {
   add("| char | rows |", "| --- | --- |");
   for (const ch of stopSet) add(`| ${show(ch)} | ${coveredBy[ch].map((id) => `\`${id}\``).join(", ")} |`);
   add("", "## Source files", "");
-  add("| file | sha256 |", "| --- | --- |");
-  for (const s of generated.sources) add(`| \`${s.file}\` | \`${s.sha256}\` |`);
+  add("| root | file | sha256 |", "| --- | --- | --- |");
+  for (const s of generated.sources) add(`| \`${s.root}\` | \`${s.file}\` | \`${s.sha256}\` |`);
   add("");
   return out.join("\n");
 }

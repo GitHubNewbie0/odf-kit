@@ -4,16 +4,20 @@
  * T3: Typst's implementation at v0.15.1 (canon FA-1, the Typst row of
  * format_authorities). tools/extract-typst-syntax.mjs writes the file from rows
  * authored in the tool, each tied to lines of the Typst texts in
- * odf-kit-internal spec/typst/v0.15.1/ by their sha256. This test needs only
- * odf-kit2: it checks the file's form and the rows the rulings shape.
+ * odf-kit-internal spec/typst/v0.15.1/, or of the parts of Rust's standard
+ * library in spec/rust/1.95.0/ that Typst's source relies on, by their sha256.
+ * This test needs only odf-kit2: it checks the file's form and the rows the
+ * rulings shape.
  *
  * T4: DS2-2, DS2-28 — the extraction is committed before the engine; rows quote
- * no Typst code, only file, lines and sha256. The comparison of the engine's
- * table with these rows is added when the engine exists.
+ * no Typst code, only file, lines and sha256. P-8, P-9 — the Rust texts are a
+ * second root. The comparison of the engine's table with these rows is added
+ * when the engine exists.
  */
 import { readFileSync } from "node:fs";
 
 interface Source {
+  root: string;
   file: string;
   lines: string;
   sha256: string;
@@ -61,13 +65,36 @@ function row(id: string): Row {
   return r;
 }
 
+// T4: P-9 — the two roots a source can be under.
+const TYPST = "spec/typst/v0.15.1/";
+const RUST = "spec/rust/1.95.0/";
+
 const LEXER = "crates/typst-syntax/src/lexer.rs";
 const AST = "crates/typst-syntax/src/ast.rs";
+const LIB = "crates/typst-library/src/";
+const INT = LIB + "foundations/int.rs";
+const VALUE = LIB + "foundations/value.rs";
+const SCOPE = LIB + "foundations/scope.rs";
+const TABLE = LIB + "model/table.rs";
+const HEADING = LIB + "model/heading.rs";
+const GRID = LIB + "layout/grid/mod.rs";
+const PAGE = LIB + "layout/page.rs";
+const CONTAINER = LIB + "layout/container.rs";
+const ALIGN = LIB + "layout/align.rs";
+const LIBRARY = LIB + "lib.rs";
+const REALIZE = "crates/typst-realize/src/lib.rs";
+const CHAR_METHODS = "library/core/src/char/methods.rs";
+const CONVERT_NUM = "library/core/src/convert/num.rs";
+const NONZERO = "library/core/src/num/nonzero.rs";
+const NICHE = "library/core/src/num/niche_types.rs";
+
+/** The Typst root unless the file is one of Rust's (under library/). */
+const rootOf = (file: string): string => (file.startsWith("library/") ? RUST : TYPST);
 
 /** Whether one of the row's sources is `file` and its line range takes in lines from..to. */
 function cites(r: Row, file: string, from: number, to = from): boolean {
   return r.source.some((s) => {
-    if (s.file !== file) return false;
+    if (s.file !== file || s.root !== rootOf(file)) return false;
     const [a, b = a] = s.lines.split("-").map(Number);
     return a <= from && to <= b;
   });
@@ -147,11 +174,13 @@ describe("every row has the extraction's row form (DS2-28)", () => {
       expect([c, data.rows.some((r) => r.context === c)]).toEqual([c, true]);
   });
 
-  it("has sources that each name a file, a line range and a sha256 (DS2-28)", () => {
+  it("has sources that each name a root, a file, a line range and a sha256 (DS2-28; P-9)", () => {
     for (const r of data.rows) {
       expect(r.source.length).toBeGreaterThan(0);
       for (const s of r.source) {
-        expect(s.file).toMatch(/^(crates|docs)\/[a-z0-9_./-]+\.(rs|typ)$/);
+        expect([r.id, s.file, s.root]).toEqual([r.id, s.file, rootOf(s.file)]);
+        if (s.root === TYPST) expect(s.file).toMatch(/^(crates|docs)\/[a-z0-9_./-]+\.(rs|typ)$/);
+        else expect(s.file).toMatch(/^library\/core\/src\/[a-z0-9_./-]+\.rs$/);
         const m = /^([1-9][0-9]*)(?:-([1-9][0-9]*))?$/.exec(s.lines);
         expect([r.id, s.lines, m !== null]).toEqual([r.id, s.lines, true]);
         if (m?.[2] !== undefined) expect(Number(m[1])).toBeLessThan(Number(m[2]));
@@ -160,15 +189,30 @@ describe("every row has the extraction's row form (DS2-28)", () => {
     }
   });
 
-  it("has writerWhen and choice together, only with a ruling named as the choice", () => {
+  it("has writerWhen and choice together, only with rulings named as the choice", () => {
     for (const r of data.rows) {
       expect([r.id, r.writerWhen === undefined, r.choice === undefined]).toEqual([
         r.id,
         r.choice === undefined,
         r.writerWhen === undefined,
       ]);
-      if (r.choice !== undefined) expect(r.choice).toMatch(/^(DS2-[1-9][0-9]*|R(10|[1-9]))$/);
+      if (r.choice !== undefined)
+        expect(r.choice).toMatch(
+          /^(DS2-[1-9][0-9]*|R(1[01]|[1-9]))(; (DS2-[1-9][0-9]*|R(1[01]|[1-9])))*$/,
+        );
     }
+  });
+
+  // T4: P-9 — every source is under one of the two roots: Typst's texts, or the
+  // parts of Rust's standard library Typst's source relies on.
+  it("P-9: every source has a root, spec/typst/v0.15.1/ or spec/rust/1.95.0/", () => {
+    const roots = new Set<string>();
+    for (const r of data.rows)
+      for (const s of r.source) {
+        expect([r.id, s.file, [TYPST, RUST].includes(s.root)]).toEqual([r.id, s.file, true]);
+        roots.add(s.root);
+      }
+    expect([...roots].sort()).toEqual([RUST, TYPST]);
   });
 });
 
@@ -285,8 +329,13 @@ describe("rows the corrections and rulings shape", () => {
     expect(r.when).toMatch(/char::is_numeric/);
     expect(r.writerWhen).toMatch(/ASCII digit or any character above U\+007F/);
     expect(r.writerWhen).not.toMatch(/char::is_numeric/);
-    expect(r.choice).toBe("DS2-38");
+    expect(r.choice?.split("; ")).toContain("DS2-38");
     expect(cites(r, LEXER, 499)).toBe(true);
+  });
+
+  // T4: DS2-38 — Rust 1.95.0's char::is_numeric: an ASCII digit, or above U+007F and in its table.
+  it("DS2-38: markup.dash cites Rust's is_numeric, char/methods.rs:1047-1052", () => {
+    expect(cites(row("markup.dash"), CHAR_METHODS, 1047, 1052)).toBe(true);
   });
 
   // T4: DS2-38 — M13's other conditions are left as they are in writerWhen.
@@ -313,5 +362,218 @@ describe("rows the corrections and rulings shape", () => {
     expect(r.chars).toEqual(["(", "[", ".", ";"]);
     expect(r.writer).toBe("escape");
     expect(r.choice).toBe("DS2-20");
+  });
+});
+
+describe("markup: white space after a marker (R2, DS2-39)", () => {
+  const WIDER = "U+0020, U+0009 to U+000D or any character above U+007F";
+
+  // T4: DS2-39 — the writer's white space is wider than Rust's is_whitespace.
+  it.each([
+    ["markup.slash", "DS2-39"],
+    ["markup.dash", "DS2-38; DS2-39"],
+    ["markup.dot", "DS2-39"],
+    ["markup.plus", "DS2-39"],
+  ])("DS2-39: %s keeps is_whitespace in when and has the wider set in writerWhen", (id, choice) => {
+    const r = row(id);
+    expect(r.when).toMatch(/a character Rust's char::is_whitespace accepts/);
+    expect(r.writerWhen).toContain(WIDER);
+    expect(r.writerWhen).not.toMatch(/is_whitespace/);
+    expect(r.writerWhen).toMatch(/end of the input/);
+    expect(r.writerWhen).toMatch(/start of a comment/);
+    expect(r.choice).toBe(choice);
+  });
+
+  // T4: R2, DS2-39 — Rust 1.95.0's char::is_whitespace, cited wherever space_or_end is.
+  it.each([
+    "markup.slash",
+    "markup.dash",
+    "markup.dot",
+    "markup.equals",
+    "markup.plus",
+    "heading.marker",
+  ])("R2: %s cites Rust's is_whitespace, char/methods.rs:893-898", (id) => {
+    expect(cites(row(id), CHAR_METHODS, 893, 898)).toBe(true);
+    expect(row(id).when).toMatch(/char::is_whitespace/);
+  });
+
+  // T4: DS2-19, R11 — `=` keeps "at line start" as the writer's condition.
+  it("R11: markup.equals keeps writerWhen at line start, choice DS2-19", () => {
+    const r = row("markup.equals");
+    expect(r.writerWhen).toBe("at line start");
+    expect(r.choice).toBe("DS2-19");
+  });
+
+  // T4: DS2-22 — the heading marker is the writer's own, not a character to escape.
+  it("DS2-22: heading.marker has no writerWhen", () => {
+    expect(row("heading.marker").writerWhen).toBeUndefined();
+    expect(row("heading.marker").choice).toBeUndefined();
+  });
+});
+
+describe("markup: two lists of the same kind (DS2-34)", () => {
+  // T4: DS2-34 — Typst's grouping rule for lists, typst-realize lib.rs:1104-1121.
+  it("DS2-34: markup.list-after-list states the grouping rule and cites typst-realize", () => {
+    const r = row("markup.list-after-list");
+    expect(r.context).toBe("markup-text");
+    expect(r.chars).toEqual([]);
+    expect(r.writer).toBe("other-form");
+    expect(r.when).toMatch(/item/);
+    expect(r.when).toMatch(/space/);
+    expect(r.when).toMatch(/paragraph break/);
+    expect(cites(r, REALIZE, 1104, 1121)).toBe(true);
+  });
+
+  // T4: DS2-34 — the writer's condition: nothing but white space, comments and labels since the last item.
+  it("DS2-34: markup.list-after-list has DS2-34's condition, labels included, as writerWhen", () => {
+    const r = row("markup.list-after-list");
+    expect(r.writerWhen).toMatch(/same kind/);
+    expect(r.writerWhen).toMatch(/same container/);
+    expect(r.writerWhen).toMatch(/white space, comments and labels/);
+    expect(r.choice).toBe("DS2-34");
+  });
+});
+
+describe("positive integer: from 1 to 2^32 − 1 (DS2-11, DS2-40; P-9)", () => {
+  // T4: DS2-40 — the writer writes an integer from 1 to 2^32 − 1.
+  it("DS2-40: integer.decimal has writerWhen from 1 to 2^32 − 1", () => {
+    const r = row("integer.decimal");
+    expect(r.writer).toBe("as-is");
+    expect(r.writerWhen).toBe("from 1 to 2^32 − 1");
+    expect(r.choice).toBe("DS2-40");
+  });
+
+  // T4: DS2-11, P-9 — zero and negatives are refused by the NonZeroUsize cast.
+  it("P-9: integer.not-positive names the four NonZeroUsize arguments and the cast", () => {
+    const r = row("integer.not-positive");
+    expect(r.context).toBe("positive-integer");
+    expect(r.chars).toEqual([]);
+    expect(r.writer).toBe("leave-out"); // DS2-11
+    expect(r.writerWhen).toBeUndefined();
+    for (const word of [/zero/, /negative/, /columns/, /colspan/, /rowspan/, /depth/])
+      expect(r.when).toMatch(word);
+    expect(r.effect).toMatch(/number must be positive/);
+    expect(cites(r, TABLE, 141)).toBe(true); // columns: TrackSizings
+    expect(cites(r, GRID, 461)).toBe(true); // the count arm
+    expect(cites(r, TABLE, 749)).toBe(true); // colspan
+    expect(cites(r, TABLE, 753)).toBe(true); // rowspan
+    expect(cites(r, HEADING, 106)).toBe(true); // depth
+    expect(cites(r, INT, 556, 567)).toBe(true); // the cast
+  });
+
+  // T4: P-9 — Rust's two conversions: i64 to usize fails for a negative; usize to NonZero for zero.
+  it("P-9: integer.not-positive cites Rust's two conversions", () => {
+    const r = row("integer.not-positive");
+    expect(cites(r, CONVERT_NUM, 262, 282)).toBe(true); // 64-bit: lower bound only
+    expect(cites(r, CONVERT_NUM, 308, 330)).toBe(true); // 16- and 32-bit: both bounds
+    expect(cites(r, CONVERT_NUM, 542, 559)).toBe(true); // usize to NonZero
+    expect(cites(r, CONVERT_NUM, 567)).toBe(true);
+    expect(cites(r, NONZERO, 401, 404)).toBe(true);
+    expect(cites(r, NICHE, 129)).toBe(true);
+  });
+
+  // T4: DS2-40 — the source's limit depends on the target; the writer's is 2^32 − 1.
+  it("DS2-40: integer.too-large states the 16-, 32- and 64-bit conditions, writerWhen above 2^32 − 1", () => {
+    const r = row("integer.too-large");
+    expect(r.context).toBe("positive-integer");
+    expect(r.chars).toEqual([]);
+    expect(r.writer).toBe("leave-out");
+    expect(r.when).toMatch(/16- or 32-bit/);
+    expect(r.when).toMatch(/64-bit/);
+    expect(r.when).toMatch(/usize::MAX/);
+    expect(r.effect).toMatch(/number too large/);
+    expect(r.writerWhen).toBe("above 2^32 − 1");
+    expect(r.choice).toBe("DS2-40");
+    expect(cites(r, INT, 564, 565)).toBe(true);
+    expect(cites(r, CONVERT_NUM, 262, 282)).toBe(true);
+    expect(cites(r, CONVERT_NUM, 308, 330)).toBe(true);
+  });
+
+  // T4: DS2-40 — integer.overflow keeps the source's condition; the writer's is wider.
+  it("DS2-40: integer.overflow keeps the 64-bit signed condition, writerWhen above 2^32 − 1", () => {
+    const r = row("integer.overflow");
+    expect(r.when).toMatch(/64-bit signed integer/);
+    expect(r.writer).toBe("leave-out");
+    expect(r.writerWhen).toBe("above 2^32 − 1");
+    expect(r.choice).toBe("DS2-40");
+  });
+});
+
+describe("bare length: what each argument accepts (DS2-13, DS2-14, DS2-15, DS2-18)", () => {
+  // T4: DS2-12 — page width and height take a length or auto, not a ratio.
+  it("DS2-12: length.page-size: page width and height take a length or auto; a ratio is refused", () => {
+    const r = row("length.page-size");
+    expect(r.context).toBe("bare-length");
+    expect(r.chars).toEqual([]);
+    expect(r.writer).toBe("as-is");
+    expect(r.writerWhen).toBeUndefined();
+    expect(r.when).toMatch(/width/);
+    expect(r.when).toMatch(/height/);
+    expect(r.when).toMatch(/auto/);
+    expect(r.when).toMatch(/ratio/);
+    expect(cites(r, PAGE, 88)).toBe(true);
+    expect(cites(r, PAGE, 103)).toBe(true);
+    expect(cites(r, VALUE, 622)).toBe(true);
+  });
+
+  // T4: DS2-18 — a margin takes a ratio in Typst; the writer leaves a % margin out for an ODF reason.
+  it("DS2-18: length.page-margin takes length, ratio, relative length or auto; % left out", () => {
+    const r = row("length.page-margin");
+    expect(r.context).toBe("bare-length");
+    expect(r.writer).toBe("as-is");
+    for (const word of [/a length/, /a ratio/, /a relative length/, /auto/])
+      expect(r.when).toMatch(word);
+    expect(r.writerWhen).toMatch(/%/);
+    expect(r.choice).toBe("DS2-18");
+    expect(cites(r, PAGE, 168)).toBe(true);
+    expect(cites(r, VALUE, 625, 629)).toBe(true);
+  });
+
+  // T4: DS2-12 — a table column takes auto, a length, a ratio, a relative length or a fraction.
+  it("DS2-12: length.table-column takes auto, length, ratio, relative length or fraction", () => {
+    const r = row("length.table-column");
+    expect(r.context).toBe("bare-length");
+    expect(r.writer).toBe("as-is");
+    for (const word of [/auto/, /a length/, /a ratio/, /a relative length/, /a fraction/])
+      expect(r.when).toMatch(word);
+    expect(cites(r, GRID, 462)).toBe(true);
+    expect(cites(r, CONTAINER, 518, 520)).toBe(true);
+  });
+});
+
+describe("heading in function form (DS2-22)", () => {
+  // T4: DS2-22 — the writer writes depth:, the field the = run sets; level is another field.
+  it("DS2-22: heading.function-form: depth is the = run's field; a set level replaces offset + depth", () => {
+    const r = row("heading.function-form");
+    expect(r.context).toBe("heading-marker");
+    expect(r.writer).toBe("as-is");
+    expect(r.when).toMatch(/depth/);
+    expect(r.effect).toMatch(/level/);
+    expect(r.effect).toMatch(/offset \+ depth/);
+    expect(cites(r, HEADING, 96)).toBe(true);
+    expect(cites(r, HEADING, 101, 106)).toBe(true);
+    expect(cites(r, HEADING, 230, 235)).toBe(true);
+  });
+});
+
+describe("identifier: the alignment words (DS2-24)", () => {
+  // T4: DS2-24 — the five words are the global names prelude binds to the five horizontal alignments.
+  it("DS2-24: identifier.alignment cites the lines that bind the five words", () => {
+    const r = row("identifier.alignment");
+    expect(r.chars).toEqual(["left", "right", "center", "start", "end"]);
+    expect(cites(r, LIBRARY, 387, 391)).toBe(true);
+    expect(cites(r, ALIGN, 178, 182)).toBe(true);
+    expect(cites(r, ALIGN, 297, 304)).toBe(true);
+    expect(r.effect).toMatch(/horizontal alignment/);
+  });
+
+  // T4: DS2-24 — which names are bound is now among the texts; what they leave open stays open.
+  it("DS2-24: identifier.other says how a name is looked up and what stays open", () => {
+    const r = row("identifier.other");
+    expect(r.effect).not.toMatch(/not among the texts at the pin/);
+    expect(r.effect).toMatch(/unknown variable/);
+    expect(r.effect).toMatch(/do not settle/);
+    expect(cites(r, SCOPE, 46, 57)).toBe(true);
+    expect(cites(r, LIBRARY, 329, 354)).toBe(true);
   });
 });
