@@ -4,7 +4,7 @@
     "file": "typst-syntax.json",
     "extractor": {
       "name": "tools/extract-typst-syntax.mjs",
-      "version": "1.1.0"
+      "version": "1.2.0"
     },
     "authority": {
       "format": "Typst",
@@ -79,6 +79,26 @@
       },
       {
         "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-eval/src/code.rs",
+        "sha256": "e69fd327e0f9ca4b534cc687e5cc3dea1c747214cc9b03787914d98b465b8e9a"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-eval/src/markup.rs",
+        "sha256": "bd7118971b2e31c044d0cbafe4fa54544accd2e93200b62851fcca8e5d1fcb28"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-layout/src/lists.rs",
+        "sha256": "f78f840dfc4d21744235cd3ace88a792e8fd1b241e55d670b9f350255cf2b546"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-library/src/foundations/args.rs",
+        "sha256": "08f7177f49bdee9559764812032afeaa682a4cc6f8f763a812c817938e818f9b"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-library/src/foundations/auto.rs",
         "sha256": "f1d23ebf9f8a13a02942f0b02730c825715295a80fbc72637a24ed0684d844b6"
       },
@@ -86,6 +106,11 @@
         "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-library/src/foundations/cast.rs",
         "sha256": "00a797bce53691cd28cc4383417ca82d9665ae1e27136e994f3507278b37c241"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-library/src/foundations/content/mod.rs",
+        "sha256": "60ab3fd383884514b3a717629634db33fb7199de701be6599bb09590d82c3fab"
       },
       {
         "root": "spec/typst/v0.15.1/",
@@ -106,6 +131,11 @@
         "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-library/src/foundations/value.rs",
         "sha256": "b8cb9ad65165028ea700f7e64852c92539ccd977704544633168eba23d090721"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-library/src/introspection/tag.rs",
+        "sha256": "43e8c10da3035d92c441c34ff95667d0e236e63ac1d7b10cfb8c39c2b168adfd"
       },
       {
         "root": "spec/typst/v0.15.1/",
@@ -149,6 +179,11 @@
       },
       {
         "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-library/src/model/enum.rs",
+        "sha256": "cb1950015885eae50cb9f59c45840e829d06495313fe5b3a02eb8ba8af462e8b"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-library/src/model/heading.rs",
         "sha256": "134f89dd946e3886464df45c6138e2f78fca9f2f1dd865d25f98342f8a452896"
       },
@@ -159,8 +194,23 @@
       },
       {
         "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-library/src/model/list.rs",
+        "sha256": "65eb70f83cab6f955630632b082a2cd8cfa03b9dfb6db3992d8d3778310dd07c"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-library/src/model/par.rs",
+        "sha256": "d76bc4963187d2a1888e0bd3d2e42a5bcbce4a4a90018d89f001117103cc553e"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-library/src/model/table.rs",
         "sha256": "73bbf4bb52109c941ba33b9addf46707ea06d2b3caddbd665314fbdfe0910533"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-library/src/text/space.rs",
+        "sha256": "bb2db6574711127290fc3a5a1fdd7b8e361f83004e94e2ea0094e49e27e1fb9a"
       },
       {
         "root": "spec/typst/v0.15.1/",
@@ -169,8 +219,18 @@
       },
       {
         "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-macros/src/elem.rs",
+        "sha256": "1c6646f9ba5258bf96b41f5fe69a5b877a68c4a729c86a56c2348d2ef586c7f6"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-realize/src/lib.rs",
         "sha256": "9444a4ac99bb5f4ef58b5163d5fcde2614d29d825a267fbcb02c0fe311b533c9"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-realize/src/spaces.rs",
+        "sha256": "eb5fe78bab704c3675b6088461ca63b7fff4b33b035dab8b037edb11d6362396"
       },
       {
         "root": "spec/typst/v0.15.1/",
@@ -374,7 +434,7 @@
       }
     },
     "counts": {
-      "rows": 51,
+      "rows": 53,
       "perContext": {
         "string": 4,
         "bare-length": 8,
@@ -383,7 +443,7 @@
         "label": 2,
         "block-comment": 1,
         "line-comment": 1,
-        "markup-text": 23,
+        "markup-text": 25,
         "heading-marker": 3,
         "identifier": 2
       }
@@ -2145,8 +2205,10 @@
       "chars": [
         " "
       ],
-      "when": "a single space at the start or the end of a paragraph, a heading body or a list item body",
-      "effect": "a white-space token (lexer.rs:100, 134-148), which the parser skips as trivia (kind.rs:369-378); it joins the white space around it",
+      "when": "a single markup space at the start or the end of a paragraph, a heading body or a list item body, with nothing between it and that edge that puts an element other than a tag into the content: a space is a white-space token (lexer.rs:100), and one right before or right after a blank line is inside the paragraph-break token (133-148); at either edge of a heading body or an item body, spaces and comments are trivia outside the body, which starts at the first token after the marker's trivia and ends before the trivia that precede the next token (parser.rs:40-47, 171-188, 1721-1729, 1785-1790); a comment leaves nothing in the content, since it casts to no expression (ast.rs:233-245, 378-383, 456; kind.rs:369-378); a label is not put into the content: it marks the last element before it in the same body that is not a space, a paragraph break or a tag (typst-eval markup.rs:52-72; space.rs:25; par.rs:738; tag.rs:91)",
+      "writerWhen": "a single space with nothing but comments and labels between it and the start or the end of a paragraph, a heading body or a list item body",
+      "choice": "DS2-35; DS2-45",
+      "effect": "a markup space becomes a space element and a string a text element (typst-eval markup.rs:73, 89-103; value.rs:199), and a heading's or an item's body is evaluated as markup of its own (markup.rs:210-226); outside a paragraph a space element is dropped (typst-realize lib.rs:764-767); space collapsing, run on a paragraph (1191-1194) or on a fragment that holds only inline content (790-799), drops a space element at the start and at the end of its range and ignores tags, among them those realization puts around a labelled element (spaces.rs:23-75, 78-100; lib.rs:413-432), while a text element is supportive and is kept; so a markup space at the edge leaves no space in the content, and a string holding the space stays in it",
       "writer": "other-form",
       "source": [
         {
@@ -2158,14 +2220,140 @@
         {
           "root": "spec/typst/v0.15.1/",
           "file": "crates/typst-syntax/src/lexer.rs",
-          "lines": "134-148",
-          "sha256": "938faef3b13a99d7456ea6b6b2a23334a480e68451648cab841a262298bc68bc"
+          "lines": "133-148",
+          "sha256": "a15eb8fb34200f817aa81cefeedc405e649e7d489224d13be2bbc15b4b1771b4"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "40-47",
+          "sha256": "0f0183a0935c8756e485b86759fd613549f2d4c6e43755467abd5de531310ceb"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "171-188",
+          "sha256": "7a78c1c983d22309ee489c0c74f3368dce8ddbec34e589568fac72558cd56a2e"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1721-1729",
+          "sha256": "73c76539862cbcafe48f6759bfd8f5593eacb2ad0707c6da0a75524f68600b77"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1785-1790",
+          "sha256": "08d817f41f242b28050ca2f74b56698bce4ae815b8f54d1ec858f7456f6451f9"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/ast.rs",
+          "lines": "233-245",
+          "sha256": "67f083f417a980d51764968bc3d44a5e725dfd03b1999d6f4a7aa57b4e76369b"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/ast.rs",
+          "lines": "378-383",
+          "sha256": "d3a06508dc97514616044ef25520a69cb5d99856de91f98488a8c57677b966e2"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/ast.rs",
+          "lines": "456",
+          "sha256": "584bc1cacf998595a217340d894d66c60a32e8f690796210e04a0ced93ccf771"
         },
         {
           "root": "spec/typst/v0.15.1/",
           "file": "crates/typst-syntax/src/kind.rs",
           "lines": "369-378",
           "sha256": "00dc10fc55bae9adac76b46604f896140cec72bfee7806f0a5e78dedb702e0ec"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-eval/src/markup.rs",
+          "lines": "52-72",
+          "sha256": "458f8ab9e23f6e32801ab1099f3f265917df71f7eb009be560e8d84666560085"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-eval/src/markup.rs",
+          "lines": "73",
+          "sha256": "387429e1404abc699c453db600af783a8a9a6b10ae6998cead6cd7320c936e7a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-eval/src/markup.rs",
+          "lines": "89-103",
+          "sha256": "a637e1a6224dc1aaec422d03bec93bccdc3462752a77080e3833891aa24d98a3"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-eval/src/markup.rs",
+          "lines": "210-226",
+          "sha256": "5b96177aeefcfeee70ba7354fe32ac2b89deeb293d06bc4ee2cc850a16899fbb"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/foundations/value.rs",
+          "lines": "199",
+          "sha256": "40aa739e8b36bfb9f7829a1676b4a1d9f5cc3722d8b6ac241fe25052738357fc"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/text/space.rs",
+          "lines": "25",
+          "sha256": "7e3f8a7f692e1ef158b24fe9d83ba6200960a6dab6cda14512215a01f8f7878d"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/model/par.rs",
+          "lines": "738",
+          "sha256": "0b6ee5188c03c1c1d3fcbcd1c0065d33d4e6a56d4adb67f0741136fdb6c53039"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/introspection/tag.rs",
+          "lines": "91",
+          "sha256": "ca8e2a083d2d9b66ad66fb3436853f2f29588c0c66202b8a5a409ee5c37414ac"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "413-432",
+          "sha256": "d3096d3bc61267b16baba1956116449a6297b05d617a511df88c5bec106928bc"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "764-767",
+          "sha256": "17b52ad269a3e260955ea6f67718686d279c6789dd18975896b6339b10ab10b3"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "790-799",
+          "sha256": "341060133623d55f0a93a26226210ee0258c50a99c0208e311aaf2dbf3c583b4"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "1191-1194",
+          "sha256": "c118e121b450c1009c463e542b1a51162fb98abd9bf9b29cf181dd420cd58958"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/spaces.rs",
+          "lines": "23-75",
+          "sha256": "5323c3c3b834504056d203cffc17ceba8be759794ca0cb03f7ded9784a456d3a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/spaces.rs",
+          "lines": "78-100",
+          "sha256": "26f2955ea3ac8818342431f28161b6f5d7c0ed770dd7865f04905d4d164f9803"
         }
       ],
       "kind": "T3"
@@ -2220,7 +2408,7 @@
       "id": "markup.list-after-list",
       "context": "markup-text",
       "chars": [],
-      "when": "list items of one kind are joined into one list by the grouping rule for lists and enums: an item of the list's kind starts or continues the group, a space or a paragraph break may stand inside it, and any other element ends it; a style for the list's own element or for align also ends it (typst-realize lib.rs:1095-1099, 1104-1121, 130-149); a comment is trivia, not an element (kind.rs:369-378)",
+      "when": "list items of one kind are joined into one list by the grouping rule for lists and enums: an item of the list's kind starts or continues the group, a space or a paragraph break may stand inside it, and any other element ends it; a style for the list's own element or for align also ends it (typst-realize lib.rs:1095-1099, 1104-1121, 130-149); a comment is trivia, not an element (kind.rs:369-378); a label is not an element in the content (typst-eval markup.rs:52-72), and the tags realization puts around a labelled element (lib.rs:413-432) are pushed into the sink before any grouping rule sees them (249-252, 282) and are not members of a list's grouping (117-120, 1108): it takes them out and visits them after the list (956-972, 978-980)",
       "writerWhen": "since the last item of a list of the same kind in the same container, the serializer has written nothing but white space, comments and labels",
       "choice": "DS2-34",
       "effect": "the second list's items join the first list's: Typst makes one list where the document has two",
@@ -2249,6 +2437,218 @@
           "file": "crates/typst-syntax/src/kind.rs",
           "lines": "369-378",
           "sha256": "00dc10fc55bae9adac76b46604f896140cec72bfee7806f0a5e78dedb702e0ec"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-eval/src/markup.rs",
+          "lines": "52-72",
+          "sha256": "458f8ab9e23f6e32801ab1099f3f265917df71f7eb009be560e8d84666560085"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "117-120",
+          "sha256": "9aa70a1a6361343853c5fc2f63d5d1928c4e84d13bd6fe232aa7be3dc31ef8e7"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "249-252",
+          "sha256": "3e00174451a49bf58c1af04945f90acba2bff8a8d24f875c02e92083e0d99f20"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "282",
+          "sha256": "f634c8d7fbbaec689d4f9a0f7ae00b371ad08c0c4f46f500b928ad08bc2c7bfc"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "413-432",
+          "sha256": "d3096d3bc61267b16baba1956116449a6297b05d617a511df88c5bec106928bc"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "956-972",
+          "sha256": "b3eb9fef05093fb253160e725a8b6a86f35d25f6d37eac711441101dd6bdfb42"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "978-980",
+          "sha256": "13c8e802736e13b2211d037f27b4750ef1783cded36f809441557714e815dfd0"
+        }
+      ],
+      "kind": "T3"
+    },
+    {
+      "id": "markup.list-item-end",
+      "context": "markup-text",
+      "chars": [],
+      "when": "a list or enum item starts only at a line start (parser.rs:119-121), and the start of a content block (782) and the place right after a marker (185, 195) each count as one; an item's body ends at a newline after which the next token's column is at or to the left of the column of the item's marker (182, 192, 1573-1591, 1854-1886); a column is the number of characters back to the most recent newline character in the raw text (lexer.rs:66-71, 1143-1152), and it is taken only in markup (parser.rs:1871-1874)",
+      "writerWhen": "when a list in marker form is the first thing written inside a content block's [, a newline is written right after the [, and nested lists are indented two spaces per level from the start of the line",
+      "choice": "DS2-42",
+      "effect": "a child whose marker is not to the right of its parent's marker is a sibling of the parent, not its child: two spaces from the start of the line give a sibling when the parent's marker stands after a [ in mid-line; a newline right after the [ is in the block's markup, since a content block keeps its edge trivia (parser.rs:777-785), a markup space becomes a space element (typst-eval markup.rs:97-103), and outside a paragraph a space element is dropped (typst-realize lib.rs:764-767)",
+      "writer": "other-form",
+      "source": [
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/lexer.rs",
+          "lines": "66-71",
+          "sha256": "d34ae79c5e152d2c655e56ce67f31d13b4100d20cb8a08eebc2d70dcb63974a3"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/lexer.rs",
+          "lines": "1143-1152",
+          "sha256": "446247db9a9c88bbe8e0a05f3134d9b5c1d15110427905acfc2ca77435473c90"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "119-121",
+          "sha256": "afd7ee965b14a69fa1be6bd7aca1d0110d1b9e7d0fb88f0873b47520a74405d5"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "181-198",
+          "sha256": "78739061d259ce7ce24378741635756034e6a92c3a29e39fcc238f1358e07783"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "777-786",
+          "sha256": "8e80d5e9b6745e56d95cd9b75aa94966cc4c2a0692b93e1a1803eec67e6bd76f"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1573-1591",
+          "sha256": "9d12ee5a62eb2dd84dc31061a9189b7d56d592f64beecf16c936fdd17831d0d2"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1854-1886",
+          "sha256": "cc648ce0f3be14d19e853c6379cf0d0bced9afc37cc17d7a335580c0b3afb672"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-eval/src/markup.rs",
+          "lines": "97-103",
+          "sha256": "0a537037e4c5e82b6e2dff27f8466021beadd06ecd965f147911f1577f389aaf"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "764-767",
+          "sha256": "17b52ad269a3e260955ea6f67718686d279c6789dd18975896b6339b10ab10b3"
+        }
+      ],
+      "kind": "T3"
+    },
+    {
+      "id": "markup.list-function-item",
+      "context": "markup-text",
+      "chars": [],
+      "when": "each positional argument of list or enum is cast to an item (list.rs:150-151; enum.rs:216-230; typst-macros elem.rs:208-209, 645-646; args.rs:192-209): content that is itself exactly one item is taken as that item (content/mod.rs:266-273), and any other content becomes a new item's body (list.rs:166-177; enum.rs:245-268); a content block's markup is evaluated to a sequence (typst-eval markup.rs:86; code.rs:328-336), and a sequence of exactly one element is that element itself (content/mod.rs:239-248); the depth of a list inside an item's body is a style set on that body, not a feature of the syntax (typst-layout lists.rs:34, 53, 146)",
+      "writerWhen": "an item that has a child list is written as [, the item's text, a newline, the child list in marker form with its first marker at column 0, then ]; levels below the child keep two spaces per level from the start of the line",
+      "choice": "DS2-43",
+      "effect": "a list written in marker form inside an item's brackets is in that item, one level down: inside the brackets no parent marker's column is compared (parser.rs:778-786); a bracket that holds only one item is that item, not an item that holds a list",
+      "writer": "other-form",
+      "source": [
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/model/list.rs",
+          "lines": "150-151",
+          "sha256": "c3485c1deff86b24d353a340ee07c9daef62e562025be763ac5601d95e4018d1"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/model/list.rs",
+          "lines": "166-177",
+          "sha256": "4c21b82b2ce5dd4aaf30a4153db0306d29710d72d1d8671c7b26888fd9e19845"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/model/enum.rs",
+          "lines": "216-230",
+          "sha256": "f8c8509a6ee7209b6e6958e470ac0e34c3270310471f8422bfd2ae53d1e5d854"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/model/enum.rs",
+          "lines": "245-268",
+          "sha256": "ec2fecc111799415c69e675cc17eda9a3a14feba41856b9aeb5fb722ad549a31"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-macros/src/elem.rs",
+          "lines": "208-209",
+          "sha256": "0581ead007b90419eeac98d7789c2ff8685d4a47356aa6481c78aad9d043b4b3"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-macros/src/elem.rs",
+          "lines": "645-646",
+          "sha256": "243cb9bb6faa4e570fde956efd64211c99951f470c641eb338541df626b2ca71"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/foundations/args.rs",
+          "lines": "192-209",
+          "sha256": "ddeb6971f392eb3e8aeadc3918187208df2d709f377179bbc1cd4f87ebe6b18d"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/foundations/content/mod.rs",
+          "lines": "239-248",
+          "sha256": "935381d8bc2b5c77ff7c8ff702f9ee129a4b567f9ccd1531dce1c4646e0a8d65"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/foundations/content/mod.rs",
+          "lines": "266-273",
+          "sha256": "e9089f7e484bc3d20af3d2dc5a516c26b6f1c64fc40cb4445da5f250e8db1f18"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-eval/src/markup.rs",
+          "lines": "86",
+          "sha256": "8c3e4cd27f9df0c07b4cee12dfedd031bd50cfdd55a8ef3bfee2430e94d2eba1"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-eval/src/code.rs",
+          "lines": "328-336",
+          "sha256": "7608147b571fa57fe3fc46c191c566d45b340b56eec5faeeda9ba08ec4922d1e"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "778-786",
+          "sha256": "ade5f8e3c9fa0e1dc201471612edad41e3a0ce1683133dc0d7b89a6544a2fcb7"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/lists.rs",
+          "lines": "34",
+          "sha256": "9f1c13f3d262062687ce5b7dab6dd3d898c50c35fea58a64b362768682a0fa10"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/lists.rs",
+          "lines": "53",
+          "sha256": "62dbe9584c5978cebd0b44c593f868328efcb74c5203195777036c5ca495c3e5"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/lists.rs",
+          "lines": "146",
+          "sha256": "3e150f2736a6ef3ee78f410e17aebfaade71a4401e6a104d1db5ea36ab9cd4bc"
         }
       ],
       "kind": "T3"
@@ -2260,6 +2660,8 @@
         "="
       ],
       "when": "a run of = at line start, followed by the end of the input, a character Rust's char::is_whitespace accepts, or the start of a comment, // or /* (lexer.rs:511-514, 658-663; parser.rs:119)",
+      "writerWhen": "the heading's depth is from 1 to 6; a larger depth is written in function form (row heading.function-form)",
+      "choice": "DS2-41",
       "effect": "a heading marker; the heading's depth is the run's length (ast.rs:803-810)",
       "writer": "as-is",
       "source": [
@@ -2359,7 +2761,7 @@
       "id": "heading.body-label",
       "context": "heading-marker",
       "chars": [],
-      "when": "the heading's body holds a label",
+      "when": "a label directly in the heading's own markup, which stops at a label (parser.rs:175); a label inside a content block within the heading, as in a footnote's brackets, is in the block's own markup, which stops only at ] and the end (778-786), so it does not end the heading",
       "effect": "the label ends the heading's body, so what follows it is not in the heading (parser.rs:171-178)",
       "writer": "other-form",
       "source": [
@@ -2368,6 +2770,12 @@
           "file": "crates/typst-syntax/src/parser.rs",
           "lines": "171-178",
           "sha256": "69f2664f6ef19d4a5c56ef3a6e57d24ec2c7cc423f5abfcbdb366e652688be1b"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "778-786",
+          "sha256": "ade5f8e3c9fa0e1dc201471612edad41e3a0ce1683133dc0d7b89a6544a2fcb7"
         }
       ],
       "kind": "T3"

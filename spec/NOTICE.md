@@ -177,7 +177,7 @@ on. Regenerate them; never edit them by hand.
 
 | File               | Produced by                      | Derived from                                                                         |
 | ------------------ | -------------------------------- | ------------------------------------------------------------------------------------ |
-| `typst-syntax.json` | `tools/extract-typst-syntax.mjs` | Typst v0.15.1: files under `crates/typst-syntax/`, `crates/typst-library/`, `crates/typst-realize/`, `.github/` and `docs/`; Rust 1.95.0: files under `library/core/` |
+| `typst-syntax.json` | `tools/extract-typst-syntax.mjs` | Typst v0.15.1: files under `crates/typst-syntax/`, `crates/typst-eval/`, `crates/typst-library/`, `crates/typst-macros/`, `crates/typst-realize/`, `crates/typst-layout/`, `.github/` and `docs/`; Rust 1.95.0: files under `library/core/` |
 | `typst-syntax.md`   | `tools/extract-typst-syntax.mjs` | the same rows as `typst-syntax.json`                                                 |
 
 Source: Typst, https://github.com/typst/typst, tag `v0.15.1`, commit

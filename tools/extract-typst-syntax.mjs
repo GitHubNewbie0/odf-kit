@@ -45,7 +45,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T4: bump on any change that alters the generated output.
-const EXTRACTOR_VERSION = "1.1.0";
+const EXTRACTOR_VERSION = "1.2.0";
 const EXTRACTOR_NAME = "tools/extract-typst-syntax.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -138,6 +138,18 @@ const LIBRARY = "crates/typst-library/src/lib.rs";
 const HEADING = "crates/typst-library/src/model/heading.rs";
 const TABLE = "crates/typst-library/src/model/table.rs";
 const REALIZE = "crates/typst-realize/src/lib.rs";
+const SPACES = "crates/typst-realize/src/spaces.rs";
+const EVAL_MARKUP = "crates/typst-eval/src/markup.rs";
+const EVAL_CODE = "crates/typst-eval/src/code.rs";
+const MACRO_ELEM = "crates/typst-macros/src/elem.rs";
+const LISTS = "crates/typst-layout/src/lists.rs";
+const ARGS = "crates/typst-library/src/foundations/args.rs";
+const CONTENT = "crates/typst-library/src/foundations/content/mod.rs";
+const LIST = "crates/typst-library/src/model/list.rs";
+const ENUM = "crates/typst-library/src/model/enum.rs";
+const PAR = "crates/typst-library/src/model/par.rs";
+const TAG = "crates/typst-library/src/introspection/tag.rs";
+const SPACE_ELEM = "crates/typst-library/src/text/space.rs";
 const RELEASE = ".github/workflows/release.yml";
 
 // Under spec/rust/1.95.0/.
@@ -238,8 +250,8 @@ const I64_TO_USIZE = [
  * Each row (T4: DS2-28): id, context, chars, when, effect, writer, source,
  * literal where the source writes the set as a literal list, and kind "T3".
  * `when` is the source's condition, as the cited lines give it. `writerWhen`
- * and `choice` appear only where the writer acts on more than that condition,
- * `choice` naming the ruling that chose it (R1, DS2-38 and the like).
+ * and `choice` appear only where the writer's condition differs from `when`
+ * (R12), `choice` naming the ruling that chose it (R1, DS2-38 and the like).
  * `chars` is empty where the condition is on the whole value, not on a
  * character in it.
  *
@@ -805,11 +817,40 @@ const ROWS = [
     id: "markup.edge-space",
     context: "markup-text",
     chars: [" "],
-    when: "a single space at the start or the end of a paragraph, a heading body or a list item body",
-    effect: "a white-space token (lexer.rs:100, 134-148), which the parser skips as trivia (kind.rs:369-378); it joins the white space around it",
+    when: "a single markup space at the start or the end of a paragraph, a heading body or a list item body, with nothing between it and that edge that puts an element other than a tag into the content: a space is a white-space token (lexer.rs:100), and one right before or right after a blank line is inside the paragraph-break token (133-148); at either edge of a heading body or an item body, spaces and comments are trivia outside the body, which starts at the first token after the marker's trivia and ends before the trivia that precede the next token (parser.rs:40-47, 171-188, 1721-1729, 1785-1790); a comment leaves nothing in the content, since it casts to no expression (ast.rs:233-245, 378-383, 456; kind.rs:369-378); a label is not put into the content: it marks the last element before it in the same body that is not a space, a paragraph break or a tag (typst-eval markup.rs:52-72; space.rs:25; par.rs:738; tag.rs:91)",
+    writerWhen:
+      "a single space with nothing but comments and labels between it and the start or the end of a paragraph, a heading body or a list item body",
+    choice: "DS2-35; DS2-45",
+    effect:
+      "a markup space becomes a space element and a string a text element (typst-eval markup.rs:73, 89-103; value.rs:199), and a heading's or an item's body is evaluated as markup of its own (markup.rs:210-226); outside a paragraph a space element is dropped (typst-realize lib.rs:764-767); space collapsing, run on a paragraph (1191-1194) or on a fragment that holds only inline content (790-799), drops a space element at the start and at the end of its range and ignores tags, among them those realization puts around a labelled element (spaces.rs:23-75, 78-100; lib.rs:413-432), while a text element is supportive and is kept; so a markup space at the edge leaves no space in the content, and a string holding the space stays in it",
     writer: "other-form",
-    source: [src(LEXER, "100"), src(LEXER, "134-148"), src(KIND, "369-378")],
-    basis: "DS2-35",
+    source: [
+      src(LEXER, "100"),
+      src(LEXER, "133-148"),
+      src(PARSER, "40-47"),
+      src(PARSER, "171-188"),
+      src(PARSER, "1721-1729"),
+      src(PARSER, "1785-1790"),
+      src(AST, "233-245"),
+      src(AST, "378-383"),
+      src(AST, "456"),
+      src(KIND, "369-378"),
+      src(EVAL_MARKUP, "52-72"),
+      src(EVAL_MARKUP, "73"),
+      src(EVAL_MARKUP, "89-103"),
+      src(EVAL_MARKUP, "210-226"),
+      src(VALUE, "199"),
+      src(SPACE_ELEM, "25"),
+      src(PAR, "738"),
+      src(TAG, "91"),
+      src(REALIZE, "413-432"),
+      src(REALIZE, "764-767"),
+      src(REALIZE, "790-799"),
+      src(REALIZE, "1191-1194"),
+      src(SPACES, "23-75"),
+      src(SPACES, "78-100"),
+    ],
+    basis: "DS2-35; DS2-45",
   },
   {
     id: "markup.other",
@@ -825,7 +866,7 @@ const ROWS = [
     id: "markup.list-after-list",
     context: "markup-text",
     chars: [],
-    when: "list items of one kind are joined into one list by the grouping rule for lists and enums: an item of the list's kind starts or continues the group, a space or a paragraph break may stand inside it, and any other element ends it; a style for the list's own element or for align also ends it (typst-realize lib.rs:1095-1099, 1104-1121, 130-149); a comment is trivia, not an element (kind.rs:369-378)",
+    when: "list items of one kind are joined into one list by the grouping rule for lists and enums: an item of the list's kind starts or continues the group, a space or a paragraph break may stand inside it, and any other element ends it; a style for the list's own element or for align also ends it (typst-realize lib.rs:1095-1099, 1104-1121, 130-149); a comment is trivia, not an element (kind.rs:369-378); a label is not an element in the content (typst-eval markup.rs:52-72), and the tags realization puts around a labelled element (lib.rs:413-432) are pushed into the sink before any grouping rule sees them (249-252, 282) and are not members of a list's grouping (117-120, 1108): it takes them out and visits them after the list (956-972, 978-980)",
     writerWhen:
       "since the last item of a list of the same kind in the same container, the serializer has written nothing but white space, comments and labels",
     choice: "DS2-34",
@@ -836,8 +877,69 @@ const ROWS = [
       src(REALIZE, "1095-1099"),
       src(REALIZE, "1104-1121"),
       src(KIND, "369-378"),
+      src(EVAL_MARKUP, "52-72"),
+      src(REALIZE, "117-120"),
+      src(REALIZE, "249-252"),
+      src(REALIZE, "282"),
+      src(REALIZE, "413-432"),
+      src(REALIZE, "956-972"),
+      src(REALIZE, "978-980"),
     ],
     basis: "DS2-23; DS2-34",
+  },
+  {
+    id: "markup.list-item-end",
+    context: "markup-text",
+    chars: [],
+    when: "a list or enum item starts only at a line start (parser.rs:119-121), and the start of a content block (782) and the place right after a marker (185, 195) each count as one; an item's body ends at a newline after which the next token's column is at or to the left of the column of the item's marker (182, 192, 1573-1591, 1854-1886); a column is the number of characters back to the most recent newline character in the raw text (lexer.rs:66-71, 1143-1152), and it is taken only in markup (parser.rs:1871-1874)",
+    writerWhen:
+      "when a list in marker form is the first thing written inside a content block's [, a newline is written right after the [, and nested lists are indented two spaces per level from the start of the line",
+    choice: "DS2-42",
+    effect:
+      "a child whose marker is not to the right of its parent's marker is a sibling of the parent, not its child: two spaces from the start of the line give a sibling when the parent's marker stands after a [ in mid-line; a newline right after the [ is in the block's markup, since a content block keeps its edge trivia (parser.rs:777-785), a markup space becomes a space element (typst-eval markup.rs:97-103), and outside a paragraph a space element is dropped (typst-realize lib.rs:764-767)",
+    writer: "other-form",
+    source: [
+      src(LEXER, "66-71"),
+      src(LEXER, "1143-1152"),
+      src(PARSER, "119-121"),
+      src(PARSER, "181-198"),
+      src(PARSER, "777-786"),
+      src(PARSER, "1573-1591"),
+      src(PARSER, "1854-1886"),
+      src(EVAL_MARKUP, "97-103"),
+      src(REALIZE, "764-767"),
+    ],
+    basis: "DS2-42",
+  },
+  {
+    id: "markup.list-function-item",
+    context: "markup-text",
+    chars: [],
+    when: "each positional argument of list or enum is cast to an item (list.rs:150-151; enum.rs:216-230; typst-macros elem.rs:208-209, 645-646; args.rs:192-209): content that is itself exactly one item is taken as that item (content/mod.rs:266-273), and any other content becomes a new item's body (list.rs:166-177; enum.rs:245-268); a content block's markup is evaluated to a sequence (typst-eval markup.rs:86; code.rs:328-336), and a sequence of exactly one element is that element itself (content/mod.rs:239-248); the depth of a list inside an item's body is a style set on that body, not a feature of the syntax (typst-layout lists.rs:34, 53, 146)",
+    writerWhen:
+      "an item that has a child list is written as [, the item's text, a newline, the child list in marker form with its first marker at column 0, then ]; levels below the child keep two spaces per level from the start of the line",
+    choice: "DS2-43",
+    effect:
+      "a list written in marker form inside an item's brackets is in that item, one level down: inside the brackets no parent marker's column is compared (parser.rs:778-786); a bracket that holds only one item is that item, not an item that holds a list",
+    writer: "other-form",
+    source: [
+      src(LIST, "150-151"),
+      src(LIST, "166-177"),
+      src(ENUM, "216-230"),
+      src(ENUM, "245-268"),
+      src(MACRO_ELEM, "208-209"),
+      src(MACRO_ELEM, "645-646"),
+      src(ARGS, "192-209"),
+      src(CONTENT, "239-248"),
+      src(CONTENT, "266-273"),
+      src(EVAL_MARKUP, "86"),
+      src(EVAL_CODE, "328-336"),
+      src(PARSER, "778-786"),
+      src(LISTS, "34"),
+      src(LISTS, "53"),
+      src(LISTS, "146"),
+    ],
+    basis: "DS2-43",
   },
 
   // ── Heading marker ──────────────────────────────────────────────────
@@ -846,6 +948,8 @@ const ROWS = [
     context: "heading-marker",
     chars: ["="],
     when: `a run of = at line start, followed by ${SPACE_OR_END} (lexer.rs:511-514, 658-663; parser.rs:119)`,
+    writerWhen: "the heading's depth is from 1 to 6; a larger depth is written in function form (row heading.function-form)",
+    choice: "DS2-41",
     effect: "a heading marker; the heading's depth is the run's length (ast.rs:803-810)",
     writer: "as-is",
     source: [
@@ -855,7 +959,7 @@ const ROWS = [
       src(AST, "803-810"),
       IS_WHITESPACE_SOURCE,
     ],
-    basis: "DS2-22; R2",
+    basis: "DS2-22; R2; DS2-41",
   },
   {
     id: "heading.function-form",
@@ -881,11 +985,11 @@ const ROWS = [
     id: "heading.body-label",
     context: "heading-marker",
     chars: [],
-    when: "the heading's body holds a label",
+    when: "a label directly in the heading's own markup, which stops at a label (parser.rs:175); a label inside a content block within the heading, as in a footnote's brackets, is in the block's own markup, which stops only at ] and the end (778-786), so it does not end the heading",
     effect: "the label ends the heading's body, so what follows it is not in the heading (parser.rs:171-178)",
     writer: "other-form",
-    source: [src(PARSER, "171-178")],
-    basis: "DS2-22",
+    source: [src(PARSER, "171-178"), src(PARSER, "778-786")],
+    basis: "DS2-22; R15",
   },
 
   // ── Identifier from a closed list ──────────────────────────────────

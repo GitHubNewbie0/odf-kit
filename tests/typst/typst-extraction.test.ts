@@ -11,8 +11,10 @@
  *
  * T4: DS2-2, DS2-28 — the extraction is committed before the engine; rows quote
  * no Typst code, only file, lines and sha256. P-8, P-9 — the Rust texts are a
- * second root. The comparison of the engine's table with these rows is added
- * when the engine exists.
+ * second root. P-10 — all of Typst's crates/ and docs/ at the pin are on disk,
+ * so a row can follow a value past the parser into evaluation, realization and
+ * layout. The comparison of the engine's table with these rows is added when
+ * the engine exists.
  */
 import { readFileSync } from "node:fs";
 
@@ -83,6 +85,14 @@ const CONTAINER = LIB + "layout/container.rs";
 const ALIGN = LIB + "layout/align.rs";
 const LIBRARY = LIB + "lib.rs";
 const REALIZE = "crates/typst-realize/src/lib.rs";
+const SPACES = "crates/typst-realize/src/spaces.rs";
+const PARSER = "crates/typst-syntax/src/parser.rs";
+const KIND = "crates/typst-syntax/src/kind.rs";
+const EVAL_MARKUP = "crates/typst-eval/src/markup.rs";
+const LISTS = "crates/typst-layout/src/lists.rs";
+const LIST = LIB + "model/list.rs";
+const ENUM = LIB + "model/enum.rs";
+const CONTENT = LIB + "foundations/content/mod.rs";
 const CHAR_METHODS = "library/core/src/char/methods.rs";
 const CONVERT_NUM = "library/core/src/convert/num.rs";
 const NONZERO = "library/core/src/num/nonzero.rs";
@@ -404,10 +414,14 @@ describe("markup: white space after a marker (R2, DS2-39)", () => {
     expect(r.choice).toBe("DS2-19");
   });
 
-  // T4: DS2-22 — the heading marker is the writer's own, not a character to escape.
-  it("DS2-22: heading.marker has no writerWhen", () => {
-    expect(row("heading.marker").writerWhen).toBeUndefined();
-    expect(row("heading.marker").choice).toBeUndefined();
+  // T4: DS2-41 — the marker is written for depths 1 to 6; a larger depth goes to function form.
+  it("DS2-41: heading.marker has writerWhen depths 1 to 6, the rest in function form", () => {
+    const r = row("heading.marker");
+    expect(r.writer).toBe("as-is");
+    expect(r.writerWhen).toMatch(/from 1 to 6/);
+    expect(r.writerWhen).toMatch(/function form/);
+    expect(r.writerWhen).toMatch(/heading\.function-form/);
+    expect(r.choice).toBe("DS2-41");
   });
 });
 
@@ -431,6 +445,194 @@ describe("markup: two lists of the same kind (DS2-34)", () => {
     expect(r.writerWhen).toMatch(/same container/);
     expect(r.writerWhen).toMatch(/white space, comments and labels/);
     expect(r.choice).toBe("DS2-34");
+  });
+});
+
+describe("markup: labels in the grouping of a list (DS2-34)", () => {
+  // T4: DS2-34 — a label leaves no element; the tags around a labelled element are not members.
+  it("DS2-34: markup.list-after-list says a label is no element and its tags are not in the grouping", () => {
+    const r = row("markup.list-after-list");
+    expect(r.when).toMatch(/label/);
+    expect(r.when).toMatch(/tags/);
+    expect(cites(r, EVAL_MARKUP, 52, 72)).toBe(true);
+    expect(cites(r, REALIZE, 1108)).toBe(true); // tags: false
+    expect(cites(r, REALIZE, 956, 972)).toBe(true); // taken out
+    expect(cites(r, REALIZE, 978, 980)).toBe(true); // visited after the list
+  });
+
+  // T4: DS2-34 — the writer's condition and its ruling do not change.
+  it("DS2-34: markup.list-after-list keeps its writerWhen and choice", () => {
+    const r = row("markup.list-after-list");
+    expect(r.writerWhen).toBe(
+      "since the last item of a list of the same kind in the same container, the serializer has written nothing but white space, comments and labels",
+    );
+    expect(r.choice).toBe("DS2-34");
+  });
+});
+
+describe("markup: where a list item's body ends (DS2-42)", () => {
+  // T4: DS2-42 — the source's rule in three parts: line start, the column test, what a column is.
+  it("DS2-42: markup.list-item-end states where an item starts, where its body ends, and what a column is", () => {
+    const r = row("markup.list-item-end");
+    expect(r.context).toBe("markup-text");
+    expect(r.chars).toEqual([]);
+    expect(r.writer).toBe("other-form");
+    for (const part of [
+      /only at a line start/,
+      /start of a content block/,
+      /right after a marker/,
+      /at or to the left of the column of the item's marker/,
+      /most recent newline character in the raw text/,
+      /only in markup/,
+    ])
+      expect(r.when).toMatch(part);
+  });
+
+  // T4: DS2-42 — the lines the rule is read from.
+  it("DS2-42: markup.list-item-end cites lexer.rs:66-71 and the parser's item, block and newline lines", () => {
+    const r = row("markup.list-item-end");
+    expect(cites(r, LEXER, 66, 71)).toBe(true);
+    expect(cites(r, PARSER, 119, 121)).toBe(true);
+    expect(cites(r, PARSER, 181, 198)).toBe(true);
+    expect(cites(r, PARSER, 778, 786)).toBe(true);
+    expect(cites(r, PARSER, 1573, 1591)).toBe(true);
+    expect(cites(r, PARSER, 1854, 1886)).toBe(true);
+  });
+
+  // T4: DS2-42 — a child not right of its parent's marker is a sibling.
+  it("DS2-42: markup.list-item-end's effect: a child not to the right of its parent's marker is a sibling", () => {
+    const r = row("markup.list-item-end");
+    expect(r.effect).toMatch(/sibling/);
+    expect(r.effect).toMatch(/two spaces from the start of the line/);
+    expect(r.effect).toMatch(/after a \[ in mid-line/);
+  });
+
+  // T4: DS2-42 — what the newline after [ is: block markup, a space element, dropped outside a paragraph.
+  it("DS2-42: markup.list-item-end says what the newline after [ is", () => {
+    const r = row("markup.list-item-end");
+    expect(r.effect).toMatch(/space element/);
+    expect(r.effect).toMatch(/outside a paragraph/);
+    expect(cites(r, PARSER, 777, 785)).toBe(true);
+    expect(cites(r, EVAL_MARKUP, 97, 103)).toBe(true);
+    expect(cites(r, REALIZE, 764, 767)).toBe(true);
+  });
+
+  // T4: DS2-42 — the writer's condition and action in one sentence.
+  it("DS2-42: markup.list-item-end has writerWhen a newline after [ and two spaces per level", () => {
+    const r = row("markup.list-item-end");
+    expect(r.writerWhen).toBe(
+      "when a list in marker form is the first thing written inside a content block's [, a newline is written right after the [, and nested lists are indented two spaces per level from the start of the line",
+    );
+    expect(r.choice).toBe("DS2-42");
+  });
+});
+
+describe("markup: an item of a list in function form (DS2-43)", () => {
+  // T4: DS2-43 — how list and enum cast their positional arguments to items.
+  it("DS2-43: markup.list-function-item states the cast, the one-element sequence and the depth style", () => {
+    const r = row("markup.list-function-item");
+    expect(r.context).toBe("markup-text");
+    expect(r.chars).toEqual([]);
+    expect(r.writer).toBe("other-form");
+    for (const part of [
+      /positional argument/,
+      /exactly one item is taken as that item/,
+      /new item's body/,
+      /sequence of exactly one element is that element itself/,
+      /style set on that body/,
+    ])
+      expect(r.when).toMatch(part);
+  });
+
+  // T4: DS2-43 — the lines the cast, the sequence and the depth are read from.
+  it("DS2-43: markup.list-function-item cites list.rs, enum.rs, content/mod.rs, markup.rs:86 and lists.rs", () => {
+    const r = row("markup.list-function-item");
+    expect(cites(r, LIST, 166, 177)).toBe(true);
+    expect(cites(r, ENUM, 245, 268)).toBe(true);
+    expect(cites(r, CONTENT, 239, 248)).toBe(true);
+    expect(cites(r, EVAL_MARKUP, 86)).toBe(true);
+    expect(cites(r, LISTS, 34)).toBe(true);
+    expect(cites(r, LISTS, 53)).toBe(true);
+    expect(cites(r, LISTS, 146)).toBe(true);
+  });
+
+  // T4: DS2-43 — a child in marker form inside the brackets is one level down; one item alone is that item.
+  it("DS2-43: markup.list-function-item's effect: the child is in the item, one level down", () => {
+    const r = row("markup.list-function-item");
+    expect(r.effect).toMatch(/one level down/);
+    expect(r.effect).toMatch(/holds only one item is that item/);
+  });
+
+  // T4: DS2-43 — the writer's shape.
+  it("DS2-43: markup.list-function-item has writerWhen DS2-43's shape, the child's first marker at column 0", () => {
+    const r = row("markup.list-function-item");
+    expect(r.writerWhen).toMatch(/the item's text, a newline/);
+    expect(r.writerWhen).toMatch(/marker form with its first marker at column 0/);
+    expect(r.writerWhen).toMatch(/then \]/);
+    expect(r.choice).toBe("DS2-43");
+  });
+});
+
+describe("markup: a single space at an edge (DS2-35, DS2-45)", () => {
+  // T4: DS2-35, DS2-45 — the space's whole path: lexer, parser, comment, label.
+  it("DS2-45: markup.edge-space's when names the paragraph break, the trivia, the comment and the label", () => {
+    const r = row("markup.edge-space");
+    expect(r.when).toMatch(/paragraph-break token/);
+    expect(r.when).toMatch(/trivia outside the body/);
+    expect(r.when).toMatch(/comment leaves nothing/);
+    expect(r.when).toMatch(/not a space, a paragraph break or a tag/);
+    expect(cites(r, LEXER, 133, 148)).toBe(true);
+    expect(cites(r, PARSER, 171, 188)).toBe(true);
+    expect(cites(r, AST, 456)).toBe(true);
+    expect(cites(r, KIND, 369, 378)).toBe(true);
+    expect(cites(r, EVAL_MARKUP, 52, 72)).toBe(true);
+  });
+
+  // T4: DS2-35, DS2-45 — a markup space is a space element; collapsing drops it at its range's edges.
+  it("DS2-45: markup.edge-space's effect: a space element, a text element, and space collapsing", () => {
+    const r = row("markup.edge-space");
+    expect(r.effect).toMatch(/space element/);
+    expect(r.effect).toMatch(/text element/);
+    expect(r.effect).toMatch(/at the start and at the end of its range/);
+    expect(r.effect).toMatch(/tags/);
+    expect(cites(r, EVAL_MARKUP, 89, 103)).toBe(true);
+    expect(cites(r, SPACES, 23, 75)).toBe(true);
+    expect(cites(r, SPACES, 78, 100)).toBe(true);
+  });
+
+  // T4: DS2-45 — the writer's edge differs from the source's, so the row carries it (R12).
+  it("DS2-45: markup.edge-space has writerWhen DS2-45's condition, choice DS2-35; DS2-45", () => {
+    const r = row("markup.edge-space");
+    expect(r.writerWhen).toBe(
+      "a single space with nothing but comments and labels between it and the start or the end of a paragraph, a heading body or a list item body",
+    );
+    expect(r.choice).toBe("DS2-35; DS2-45");
+  });
+
+  // T4: DS2-35 — markup.other's mention of this row stays true.
+  it("DS2-35: markup.other still names a single space not at an edge of markup.edge-space", () => {
+    expect(row("markup.other").when).toMatch(
+      /a single space not at an edge of row markup\.edge-space/,
+    );
+  });
+});
+
+describe("heading: function form and a label in the body (DS2-41, R15)", () => {
+  // T4: R12, DS2-41 — function form's when is already the writer's condition, so no writerWhen.
+  it("DS2-41: heading.function-form has no writerWhen (R12)", () => {
+    const r = row("heading.function-form");
+    expect(r.writerWhen).toBeUndefined();
+    expect(r.choice).toBeUndefined();
+  });
+
+  // T4: R15 (1) — a label directly in the heading's own markup ends it; one in a content block does not.
+  it("R15: heading.body-label: a label directly in the heading's own markup, not one inside a content block", () => {
+    const r = row("heading.body-label");
+    expect(r.when).toMatch(/directly in the heading's own markup/);
+    expect(r.when).toMatch(/inside a content block within the heading/);
+    expect(r.writer).toBe("other-form");
+    expect(cites(r, PARSER, 171, 178)).toBe(true);
+    expect(cites(r, PARSER, 778, 786)).toBe(true);
   });
 });
 
