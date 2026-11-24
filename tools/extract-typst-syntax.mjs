@@ -45,7 +45,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T4: bump on any change that alters the generated output.
-const EXTRACTOR_VERSION = "1.2.0";
+const EXTRACTOR_VERSION = "1.3.0";
 const EXTRACTOR_NAME = "tools/extract-typst-syntax.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -781,7 +781,7 @@ const ROWS = [
     context: "markup-text",
     chars: NEWLINES,
     when: "anywhere (lexer.rs:1137)",
-    effect: "white space: one newline is a space and two or more a paragraph break (lexer.rs:134-148); a newline ends a heading (parser.rs:172) and bears on where a list or enum item ends (182, 192)",
+    effect: "white space: one newline is a space and two or more a paragraph break (lexer.rs:134-148); a newline in the heading's own markup ends the heading (parser.rs:172), while inside a content block within the heading it does not, since a content block's markup goes on past a newline (780); and a newline bears on where a list or enum item ends (182, 192)",
     writer: "other-form",
     source: [
       src(LEXER, "1143-1152"),
@@ -789,9 +789,10 @@ const ROWS = [
       src(LEXER, "1135-1140"),
       src(PARSER, "171-178"),
       src(PARSER, "181-197"),
+      src(PARSER, "780"),
     ],
     literal: { from: 0, parse: "charLiterals", set: NEWLINES },
-    basis: "DS2-16",
+    basis: "DS2-16; R16",
   },
   {
     id: "markup.space-run",
@@ -817,16 +818,23 @@ const ROWS = [
     id: "markup.edge-space",
     context: "markup-text",
     chars: [" "],
-    when: "a single markup space at the start or the end of a paragraph, a heading body or a list item body, with nothing between it and that edge that puts an element other than a tag into the content: a space is a white-space token (lexer.rs:100), and one right before or right after a blank line is inside the paragraph-break token (133-148); at either edge of a heading body or an item body, spaces and comments are trivia outside the body, which starts at the first token after the marker's trivia and ends before the trivia that precede the next token (parser.rs:40-47, 171-188, 1721-1729, 1785-1790); a comment leaves nothing in the content, since it casts to no expression (ast.rs:233-245, 378-383, 456; kind.rs:369-378); a label is not put into the content: it marks the last element before it in the same body that is not a space, a paragraph break or a tag (typst-eval markup.rs:52-72; space.rs:25; par.rs:738; tag.rs:91)",
+    when: "a single markup space at the start or the end of a paragraph, a heading body or a list item body, or right before or right after a line break, with nothing between it and that edge or that line break that puts an element other than a tag into the content: a space is a white-space token (lexer.rs:100), and one right before or right after a blank line is inside the paragraph-break token (133-148); at either edge of a heading body or an item body, spaces and comments are trivia outside the body, which starts at the first token after the marker's trivia and ends before the trivia that precede the next token (parser.rs:40-47, 171-188, 1721-1729, 1785-1790); a comment leaves nothing in the content, since it casts to no expression (ast.rs:233-245, 378-383, 456; kind.rs:369-378); a label is not put into the content: it marks the last element before it in the same body that is not a space, a paragraph break or a tag (typst-eval markup.rs:52-72; space.rs:25; par.rs:738; tag.rs:91); a line break is a \\ followed by white space or by the end of the input (lexer.rs:542-543), which is cast to a line-break expression (ast.rs:390) and evaluates to the line-break element (typst-eval markup.rs:105-111)",
     writerWhen:
-      "a single space with nothing but comments and labels between it and the start or the end of a paragraph, a heading body or a list item body",
-    choice: "DS2-35; DS2-45",
+      "a single space with nothing but comments and labels between it and the start or the end of a paragraph, a heading body or a list item body, or a line break",
+    choice: "DS2-35; DS2-45; DS2-46",
     effect:
-      "a markup space becomes a space element and a string a text element (typst-eval markup.rs:73, 89-103; value.rs:199), and a heading's or an item's body is evaluated as markup of its own (markup.rs:210-226); outside a paragraph a space element is dropped (typst-realize lib.rs:764-767); space collapsing, run on a paragraph (1191-1194) or on a fragment that holds only inline content (790-799), drops a space element at the start and at the end of its range and ignores tags, among them those realization puts around a labelled element (spaces.rs:23-75, 78-100; lib.rs:413-432), while a text element is supportive and is kept; so a markup space at the edge leaves no space in the content, and a string holding the space stays in it",
+      "a markup space becomes a space element and a string a text element (typst-eval markup.rs:73, 89-103; value.rs:199), and a heading's or an item's body is evaluated as markup of its own (markup.rs:210-226); outside a paragraph a space element is dropped (typst-realize lib.rs:764-767); space collapsing, run on a paragraph (1191-1194) or on a fragment that holds only inline content (790-799), drops a space element at the start and at the end of its range and ignores tags, among them those realization puts around a labelled element (spaces.rs:23-75, 78-100; lib.rs:413-432); a line break is destructive there: a space element kept right before it is removed (spaces.rs:44-50, 87-94), and one right after it is not kept (52-58), so it discards a space element right before it and right after it; a text element is supportive and is kept (95-98); so a markup space at the edge or next to a line break leaves no space in the content, and a string holding the space stays in it",
     writer: "other-form",
     source: [
       src(LEXER, "100"),
       src(LEXER, "133-148"),
+      src(LEXER, "542-543"),
+      src(AST, "390"),
+      src(EVAL_MARKUP, "105-111"),
+      src(SPACES, "44-50"),
+      src(SPACES, "52-58"),
+      src(SPACES, "87-94"),
+      src(SPACES, "95-98"),
       src(PARSER, "40-47"),
       src(PARSER, "171-188"),
       src(PARSER, "1721-1729"),
@@ -850,7 +858,7 @@ const ROWS = [
       src(SPACES, "23-75"),
       src(SPACES, "78-100"),
     ],
-    basis: "DS2-35; DS2-45",
+    basis: "DS2-35; DS2-45; DS2-46",
   },
   {
     id: "markup.other",

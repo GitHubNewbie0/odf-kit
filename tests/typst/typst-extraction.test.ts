@@ -600,13 +600,35 @@ describe("markup: a single space at an edge (DS2-35, DS2-45)", () => {
     expect(cites(r, SPACES, 78, 100)).toBe(true);
   });
 
-  // T4: DS2-45 — the writer's edge differs from the source's, so the row carries it (R12).
-  it("DS2-45: markup.edge-space has writerWhen DS2-45's condition, choice DS2-35; DS2-45", () => {
+  // T4: DS2-45, DS2-46 — the writer's edge differs from the source's, so the row
+  // carries it (R12); DS2-46 adds a line break to DS2-45's condition.
+  it("DS2-46: markup.edge-space has writerWhen DS2-45's condition with a line break, choice DS2-35; DS2-45; DS2-46", () => {
     const r = row("markup.edge-space");
     expect(r.writerWhen).toBe(
-      "a single space with nothing but comments and labels between it and the start or the end of a paragraph, a heading body or a list item body",
+      "a single space with nothing but comments and labels between it and the start or the end of a paragraph, a heading body or a list item body, or a line break",
     );
-    expect(r.choice).toBe("DS2-35; DS2-45");
+    expect(r.choice).toBe("DS2-35; DS2-45; DS2-46");
+  });
+
+  // T4: DS2-46 — a line break is a backslash before white space, and it evaluates to the line-break element.
+  it("DS2-46: markup.edge-space's when names a space next to a line break and cites the token and the element", () => {
+    const r = row("markup.edge-space");
+    expect(r.when).toMatch(/line break/);
+    expect(cites(r, LEXER, 542, 543)).toBe(true); // the line-break token
+    expect(cites(r, AST, 390)).toBe(true); // the token as an expression
+    expect(cites(r, EVAL_MARKUP, 105, 111)).toBe(true); // the line-break element
+  });
+
+  // T4: DS2-46 — space collapsing: a line break is destructive, a text element supportive.
+  it("DS2-46: markup.edge-space's effect: a line break discards a space before and after it; a text element is kept", () => {
+    const r = row("markup.edge-space");
+    expect(r.effect).toMatch(/destructive/);
+    expect(r.effect).toMatch(/before it and right after it/);
+    expect(r.effect).toMatch(/supportive/);
+    expect(cites(r, SPACES, 44, 50)).toBe(true); // a kept space before a destructive element is removed
+    expect(cites(r, SPACES, 52, 58)).toBe(true); // a space after one is not kept
+    expect(cites(r, SPACES, 87, 94)).toBe(true); // a line break is destructive
+    expect(cites(r, SPACES, 95, 98)).toBe(true); // everything else is supportive
   });
 
   // T4: DS2-35 — markup.other's mention of this row stays true.
@@ -614,6 +636,27 @@ describe("markup: a single space at an edge (DS2-35, DS2-45)", () => {
     expect(row("markup.other").when).toMatch(
       /a single space not at an edge of row markup\.edge-space/,
     );
+  });
+});
+
+describe("markup: a newline in a heading (R16)", () => {
+  // T4: R16 — a newline ends a heading in its own markup; inside a content
+  // block within the heading it does not (parser.rs:780, AtNewline::Continue).
+  it("R16: markup.newline's effect: a newline ends a heading only in the heading's own markup", () => {
+    const r = row("markup.newline");
+    expect(r.effect).toMatch(/in the heading's own markup/);
+    expect(r.effect).toMatch(/inside a content block within the heading/);
+    expect(cites(r, PARSER, 172)).toBe(true);
+    expect(cites(r, PARSER, 780)).toBe(true);
+  });
+
+  // T4: R16 — nothing else in the row changes.
+  it("R16: markup.newline keeps its when, writer and chars", () => {
+    const r = row("markup.newline");
+    expect(r.when).toBe("anywhere (lexer.rs:1137)");
+    expect(r.writer).toBe("other-form");
+    expect(r.chars).toEqual(["\n", "\u000B", "\u000C", "\r", "\u0085", " ", " "]);
+    expect(r.writerWhen).toBeUndefined();
   });
 });
 
