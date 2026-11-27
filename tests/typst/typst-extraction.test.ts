@@ -17,6 +17,7 @@
  * the engine exists.
  */
 import { readFileSync } from "node:fs";
+import { ENGINE_RULES } from "../../src/odt/to-typst/typst/index.js";
 
 interface Source {
   root: string;
@@ -1052,5 +1053,32 @@ describe("identifier: the alignment words (DS2-24)", () => {
     expect(r.effect).toMatch(/do not settle/);
     expect(cites(r, SCOPE, 46, 57)).toBe(true);
     expect(cites(r, LIBRARY, 329, 354)).toBe(true);
+  });
+});
+
+describe("the engine's table against the extraction (construction.md 3.3; R12)", () => {
+  // T4: construction.md 3.3, last row — the engine's table and the extraction
+  // agree. R12 — the engine's condition for a row is its writerWhen where it
+  // has one, and its when where it has none.
+  // Rows that only the mapping of slice 3 uses and nothing in the engine: none.
+  const WAITING_FOR_SLICE_3: string[] = [];
+
+  it("construction.md 3.3: every row the engine's table names exists, with the same context, chars, writer and condition", () => {
+    for (const [id, rule] of Object.entries(ENGINE_RULES)) {
+      const r = byId.get(id);
+      expect([id, r !== undefined]).toEqual([id, true]);
+      if (r === undefined) continue;
+      expect([id, rule.context]).toEqual([id, r.context]);
+      expect([id, rule.chars]).toEqual([id, r.chars]);
+      expect([id, rule.writer]).toEqual([id, r.writer]);
+      expect([id, rule.condition]).toEqual([id, r.writerWhen ?? r.when]);
+    }
+  });
+
+  it("construction.md 3.3: every row of the extraction is named by the engine's table, or waits for slice 3", () => {
+    const named = new Set(Object.keys(ENGINE_RULES));
+    for (const r of data.rows)
+      expect([r.id, named.has(r.id) || WAITING_FOR_SLICE_3.includes(r.id)]).toEqual([r.id, true]);
+    for (const id of WAITING_FOR_SLICE_3) expect([id, named.has(id)]).toEqual([id, false]);
   });
 });

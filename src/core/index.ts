@@ -12,6 +12,7 @@ export type { PackageFile } from "./packaging.js";
 // Internal only: core/ is not a published path (T4: MR-1, the front door for the
 // line-height unit's imports; core/length having no barrel of its own is LEAD-035).
 export {
+  canonicalForm,
   convertDecimal,
   convertQuantized,
   convertQuantizedToPercent,

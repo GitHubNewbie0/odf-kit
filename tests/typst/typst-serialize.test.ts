@@ -1,0 +1,860 @@
+/**
+ * The Typst write engine's serializer, src/odt/to-typst/typst/.
+ *
+ * T3: Typst's implementation at v0.15.1, as the rows of spec/typst-syntax.json
+ * record it (canon FA-1). Every expected text below is derived by hand from the
+ * row or the ruling its test name or comment cites.
+ *
+ * T4: DS2-1 — the serializer is the only code that turns the tree into text;
+ * DS2-3, DS2-11, R18 (3) — every value left out is recorded as
+ * { where, field, rule }, rule being the id of the row the value failed.
+ */
+import { describe, expect, it } from "@jest/globals";
+import { serialize } from "../../src/odt/to-typst/typst/index.js";
+import type {
+  Block,
+  Inline,
+  ListItem,
+  Slot,
+  TableCell,
+  TypstDocument,
+} from "../../src/odt/to-typst/typst/index.js";
+
+// ─── Building trees ────────────────────────────────────────────────────
+
+const W = "test";
+const at = <T>(value: T, field = "value"): Slot<T> => ({ value, where: W, field });
+const t = (value: string): Inline => ({ kind: "text", value, where: W, field: "text" });
+type In = Inline | string;
+const ins = (xs: In[]): Inline[] => xs.map((x) => (typeof x === "string" ? t(x) : x));
+
+const p = (...xs: In[]): Block => ({ kind: "paragraph", inlines: ins(xs) });
+const aligned = (align: string, ...xs: In[]): Block => ({
+  kind: "paragraph",
+  wrap: { kind: "align", align: at(align, "textAlign") },
+  inlines: ins(xs),
+});
+const justified = (...xs: In[]): Block => ({
+  kind: "paragraph",
+  wrap: { kind: "justify" },
+  inlines: ins(xs),
+});
+const h = (depth: number, ...xs: In[]): Block => ({
+  kind: "heading",
+  depth: at(depth, "level"),
+  inlines: ins(xs),
+});
+const item = (text: In | In[], children?: Block): ListItem => ({
+  inlines: ins(Array.isArray(text) ? text : [text]),
+  ...(children !== undefined && children.kind === "list" ? { children } : {}),
+});
+const list = (...items: (ListItem | string)[]): Block => ({
+  kind: "list",
+  ordered: false,
+  items: items.map((i) => (typeof i === "string" ? item(i) : i)),
+});
+const enumList = (...items: (ListItem | string)[]): Block => ({
+  kind: "list",
+  ordered: true,
+  items: items.map((i) => (typeof i === "string" ? item(i) : i)),
+});
+const cell = (...blocks: Block[]): TableCell => ({ blocks });
+const section = (name: string | undefined, ...blocks: Block[]): Block => ({
+  kind: "section",
+  ...(name !== undefined ? { name: at(name, "name") } : {}),
+  blocks,
+});
+const change = (call: "underline" | "strike", ...blocks: Block[]): Block => ({
+  kind: "change",
+  call,
+  blocks,
+});
+
+const strong = (...xs: In[]): Inline => ({ kind: "style", name: "strong", body: ins(xs) });
+const emph = (...xs: In[]): Inline => ({ kind: "style", name: "emph", body: ins(xs) });
+const style = (name: "underline" | "strike" | "super" | "sub", ...xs: In[]): Inline => ({
+  kind: "style",
+  name,
+  body: ins(xs),
+});
+const link = (target: string, ...xs: In[]): Inline => ({
+  kind: "link",
+  target: at(target, "href"),
+  body: ins(xs),
+});
+const br: Inline = { kind: "linebreak" };
+const fn = (...blocks: Block[]): Inline => ({ kind: "footnote", blocks });
+const label = (name: string): Inline => ({ kind: "label", name: at(name, "name") });
+const image = (name: string): Inline => ({ kind: "image", name: at(name, "name") });
+// A wrapper whose only argument is left out (string.link-target: an empty
+// target) and whose body is empty: a node that writes nothing (DS2-11, DS2-50).
+const nothing: Inline = { kind: "link", target: at("", "href"), body: [] };
+
+const doc = (...blocks: Block[]): TypstDocument => ({ blocks });
+const text = (...blocks: Block[]): string => serialize(doc(...blocks)).text;
+
+// ─── Joins ─────────────────────────────────────────────────────────────
+
+describe("joins between blocks (construction.md part 6; R19)", () => {
+  // T3: lexer.rs:143-144 — a blank line is a paragraph break; T4: R19 (4) — no
+  // newline at the end of the output.
+  it("R19: two paragraphs are joined by a blank line, and the output ends with no newline", () => {
+    expect(text(p("A"), p("B"))).toBe("A\n\nB");
+  });
+
+  // T4: R19 (3) — an empty block is joined like any other.
+  it("R19: an empty paragraph between two paragraphs gives four newlines", () => {
+    expect(text(p("A"), p(), p("B"))).toBe("A\n\n\n\nB");
+  });
+
+  it("R19: an empty document writes nothing", () => {
+    expect(serialize(doc())).toEqual({ text: "", losses: [] });
+  });
+
+  // T4: DS2-4's form — an unknown block kind throws, naming the kind.
+  it("DS2-4: a block of an unknown kind throws, naming the kind", () => {
+    const bogus = { kind: "bogus" } as unknown as Block;
+    expect(() => text(bogus)).toThrow(/bogus/);
+  });
+});
+
+describe("#set page (R9, R15 (2), R19 (4))", () => {
+  const page = {
+    width: at("21cm", "width"),
+    height: at("29.7cm", "height"),
+    marginTop: at("2cm", "marginTop"),
+    marginBottom: at("2cm", "marginBottom"),
+    marginLeft: at("2.5cm", "marginLeft"),
+    marginRight: at("2.5cm", "marginRight"),
+  };
+
+  // T4: R19 (4) — on one line, arguments joined by a comma and a space; R9 — the blank-line join when blocks follow.
+  it("R9: #set page with a size and four margins, then the blank-line join and the blocks", () => {
+    expect(serialize({ setPage: page, blocks: [p("X")] }).text).toBe(
+      "#set page(width: 21cm, height: 29.7cm, margin: (top: 2cm, bottom: 2cm, left: 2.5cm, right: 2.5cm))\n\nX",
+    );
+  });
+
+  // T4: R9, R15 (2) — one newline when no blocks follow.
+  it("R9: #set page with no blocks after it is followed by one newline", () => {
+    expect(serialize({ setPage: { width: at("21cm", "width") }, blocks: [] }).text).toBe(
+      "#set page(width: 21cm)\n",
+    );
+  });
+
+  // T4: DS2-18, DS2-51 — a margin in % names length.unit-suffix; the other arguments are written.
+  it("DS2-51: a margin in % is left out and names length.unit-suffix; the rest is written", () => {
+    const r = serialize({
+      setPage: { width: at("21cm", "width"), marginTop: at("10%", "marginTop") },
+      blocks: [p("X")],
+    });
+    expect(r.text).toBe("#set page(width: 21cm)\n\nX");
+    expect(r.losses).toEqual([{ where: W, field: "marginTop", rule: "length.unit-suffix" }]);
+  });
+
+  // T4: DS2-11 — with every argument left out there is nothing to set, so no #set page is written.
+  it("DS2-11: #set page whose only argument is left out is not written (length.number)", () => {
+    const r = serialize({ setPage: { width: at("auto", "width") }, blocks: [p("X")] });
+    expect(r.text).toBe("X");
+    expect(r.losses).toEqual([{ where: W, field: "width", rule: "length.number" }]);
+  });
+});
+
+// ─── The loss list ─────────────────────────────────────────────────────
+
+describe("the loss list (DS2-3, DS2-11, R18 (3))", () => {
+  it("R18: each value left out is recorded once, with where and field from the tree and the row it failed, in document order", () => {
+    const r = serialize({
+      blocks: [
+        { kind: "heading", depth: { value: 0, where: "h1", field: "level" }, inlines: [t("A")] },
+        {
+          kind: "paragraph",
+          inlines: [
+            { kind: "link", target: { value: "", where: "span2", field: "href" }, body: [t("B")] },
+            { kind: "text", value: "a\tb", where: "span3", field: "text" },
+          ],
+        },
+      ],
+    });
+    expect(r.text).toBe("A\n\nBa b");
+    expect(r.losses).toEqual([
+      { where: "h1", field: "level", rule: "integer.not-positive" },
+      { where: "span2", field: "href", rule: "string.link-target" },
+      { where: "span3", field: "text", rule: "markup.tab" },
+    ]);
+  });
+});
+
+// ─── Line start and after an embedded expression ───────────────────────
+
+describe("line start (construction.md 5.8; markup.list-item-end)", () => {
+  // T3: markup.dash — at line start, - followed by a space is a list marker.
+  it("markup.dash: a paragraph's first - before a space is escaped", () => {
+    expect(text(p("- x"))).toBe("\\- x");
+  });
+
+  it("markup.dash: after a section's line comment and its newline, - is at line start", () => {
+    expect(text(section("S", p("- x")))).toBe("// Section: S\n\\- x");
+  });
+
+  // T3: parser.rs:782 — a content block's markup starts at line start.
+  it("markup.dash: the start of an inline call's [ is a line start", () => {
+    expect(text(p(strong("- x")))).toBe("#strong[\\- x]");
+  });
+
+  // T3: parser.rs:171-178 — a heading's markup is not at line start; a marker there is text.
+  it("markup.dash: right after a heading's = and its space is not a line start", () => {
+    expect(text(h(1, "- x"))).toBe("= - x");
+  });
+
+  // T3: parser.rs:181-188 — a list item's body starts at line start.
+  it("markup.dash: right after a list marker is a line start", () => {
+    expect(text(list("- x"))).toBe("- \\- x");
+  });
+
+  // T3: kind.rs:369-378 — a comment is trivia and keeps the line start (construction.md 5.8).
+  it("markup.dash: a block comment at a paragraph's start keeps the line start", () => {
+    expect(text(p(image("x"), "- y"))).toBe("/* [image: x] */\\- y");
+  });
+
+  // T3: parser.rs:106-112 — a label is a token, so what follows is not at line start.
+  it("markup.dash: after a label the line start is over", () => {
+    expect(text(p(label("l"), "- y"))).toBe("<l>- y");
+  });
+
+  // T4: R11 — = at line start is escaped whatever follows.
+  it("R11: = at a paragraph's start is escaped whatever follows", () => {
+    expect(text(p("=x"))).toBe("\\=x");
+  });
+});
+
+describe("after an embedded expression (DS2-20, markup.after-expression)", () => {
+  // T4: DS2-20 — construction.md 9.1's example with strong in place of underline.
+  it("DS2-20: a . right after a call's ] is escaped", () => {
+    expect(text(p(strong("u"), ".at(1)"))).toBe("#strong[u]\\.at(1)");
+  });
+
+  // T4: R6 — \( and \; get cases of their own.
+  it("R6: a ( right after a call's ] is escaped", () => {
+    expect(text(p(strong("u"), "(x)"))).toBe("#strong[u]\\(x)");
+  });
+
+  it("R6: a ; right after a call's ] is escaped", () => {
+    expect(text(p(strong("u"), ";x"))).toBe("#strong[u]\\;x");
+  });
+
+  // T4: DS2-17 — the rule applies after a string written for spaces.
+  it("DS2-20: a ( right after a string space is escaped", () => {
+    expect(text(p(" (x"))).toBe('#" "\\(x');
+  });
+
+  it("DS2-20: a . right after a page counter is escaped", () => {
+    expect(text(p({ kind: "page-counter", form: "current" }, ". x"))).toBe(
+      "#context counter(page).display()\\. x",
+    );
+  });
+
+  // T3: parser.rs:627-645 — only what is directly after continues the expression.
+  it("DS2-20: after a comment that follows the call, ( is not directly after it and is not escaped", () => {
+    expect(text(p(strong("u"), image("x"), "(y"))).toBe("#strong[u]/* [image: x] */(y");
+  });
+});
+
+// ─── Inline nodes ──────────────────────────────────────────────────────
+
+describe("inline calls and their arguments (construction.md part 4; DS2-7; DS2-11)", () => {
+  it("DS2-7: strong and emph in function form; underline, strike, super, sub", () => {
+    expect(
+      text(
+        p(
+          strong("a"),
+          emph("b"),
+          style("underline", "c"),
+          style("strike", "d"),
+          style("super", "e"),
+          style("sub", "f"),
+        ),
+      ),
+    ).toBe("#strong[a]#emph[b]#underline[c]#strike[d]#super[e]#sub[f]");
+  });
+
+  it("string.end-and-escape: a link's target is a string, its \\ and \" escaped", () => {
+    expect(text(p(link('a"b\\', "t")))).toBe('#link("a\\"b\\\\")[t]');
+  });
+
+  it("DS2-11: a link whose target is left out (string.link-target) writes its body only", () => {
+    const r = serialize(doc(p("a", link("", "t"), "b")));
+    expect(r.text).toBe("atb");
+    expect(r.losses).toEqual([{ where: W, field: "href", rule: "string.link-target" }]);
+  });
+
+  it("string.rgb-hex, font-size.number: #text with fill, size and font", () => {
+    const span: Inline = {
+      kind: "text-style",
+      fill: at("#0000ff", "fontColor"),
+      size: at(12, "fontSize"),
+      font: at("Arial", "fontFamily"),
+      body: [t("x")],
+    };
+    expect(text(p(span))).toBe('#text(fill: rgb("#0000ff"), size: 12pt, font: "Arial")[x]');
+  });
+
+  it("DS2-11: #text drops the argument rgb refuses (string.rgb-hex) and keeps the rest", () => {
+    const span: Inline = {
+      kind: "text-style",
+      fill: at("red", "fontColor"),
+      size: at(12, "fontSize"),
+      body: [t("x")],
+    };
+    const r = serialize(doc(p(span)));
+    expect(r.text).toBe("#text(size: 12pt)[x]");
+    expect(r.losses).toEqual([{ where: W, field: "fontColor", rule: "string.rgb-hex" }]);
+  });
+
+  it("DS2-11: #text whose only argument is left out (font-size.not-a-number) writes its body only", () => {
+    const span: Inline = { kind: "text-style", size: at(Infinity, "fontSize"), body: [t("x")] };
+    const r = serialize(doc(p(span)));
+    expect(r.text).toBe("x");
+    expect(r.losses).toEqual([{ where: W, field: "fontSize", rule: "font-size.not-a-number" }]);
+  });
+
+  it("string.rgb-hex: #highlight with a fill", () => {
+    const span: Inline = {
+      kind: "highlight",
+      fill: at("#ffff00", "highlightColor"),
+      body: [t("x")],
+    };
+    expect(text(p(span))).toBe('#highlight(fill: rgb("#ffff00"))[x]');
+  });
+
+  // T4: construction.md line 8.5 — a line break is \ followed by a space (lexer.rs:542-543).
+  it("construction.md 8.5: a line break is written \\ and a space", () => {
+    expect(text(p("a", br, "b"))).toBe("a\\ b");
+  });
+
+  // T4: construction.md lines 8.1, 8.2.
+  it("construction.md 8.1, 8.2: the two page counters", () => {
+    expect(
+      text(
+        p({ kind: "page-counter", form: "current" }, "/", { kind: "page-counter", form: "final" }),
+      ),
+    ).toBe("#context counter(page).display()/#context counter(page).final().first()");
+  });
+
+  it("construction.md part 4: a footnote holds blocks, joined as blocks are", () => {
+    expect(text(p("a", fn(p("x"), p("y")), "b"))).toBe("a#footnote[x\n\ny]b");
+  });
+});
+
+describe("labels (DS2-21; label.literal, label.empty-name)", () => {
+  it("DS2-21: an ASCII name is written <name>", () => {
+    expect(text(p("a", label("intro")))).toBe("a<intro>");
+  });
+
+  it('DS2-21: any other name is written #label("…")', () => {
+    expect(text(p("a", label("Bookmark 1")))).toBe('a#label("Bookmark 1")');
+  });
+
+  it("DS2-11: an empty name is left out (label.empty-name)", () => {
+    const r = serialize(doc(p("a", label(""))));
+    expect(r.text).toBe("a");
+    expect(r.losses).toEqual([{ where: W, field: "name", rule: "label.empty-name" }]);
+  });
+});
+
+describe("the image placeholder (DS2-8; block-comment.delimiters)", () => {
+  const img = (v: { name?: string; title?: string; width?: string; height?: string }): Inline => ({
+    kind: "image",
+    ...(v.name !== undefined ? { name: at(v.name, "name") } : {}),
+    ...(v.title !== undefined ? { title: at(v.title, "title") } : {}),
+    ...(v.width !== undefined ? { width: at(v.width, "width") } : {}),
+    ...(v.height !== undefined ? { height: at(v.height, "height") } : {}),
+  });
+
+  it("DS2-8: name and size, as the published guide shows the placeholder", () => {
+    expect(text(p(img({ name: "photo", width: "17cm", height: "5.74cm" })))).toBe(
+      "/* [image: photo 17cm × 5.74cm] */",
+    );
+  });
+
+  it("DS2-8, DS2-11: a name holding */ is left out and the title is used", () => {
+    const r = serialize(doc(p(img({ name: "x*/y", title: "T" }))));
+    expect(r.text).toBe("/* [image: T] */");
+    expect(r.losses).toEqual([{ where: W, field: "name", rule: "block-comment.delimiters" }]);
+  });
+
+  it("DS2-8, DS2-11: with name and title left out the placeholder says image", () => {
+    const r = serialize(doc(p(img({ name: "a/*", title: "b*/" }))));
+    expect(r.text).toBe("/* [image: image] */");
+    expect(r.losses.map((l) => l.field)).toEqual(["name", "title"]);
+  });
+
+  it("DS2-11: a size left out counts as absent, so no size is written", () => {
+    const r = serialize(doc(p(img({ name: "n", width: "1*/", height: "2cm" }))));
+    expect(r.text).toBe("/* [image: n] */");
+    expect(r.losses).toEqual([{ where: W, field: "width", rule: "block-comment.delimiters" }]);
+  });
+});
+
+describe("alignment (construction.md line 8.3, 8.13; identifier.alignment, identifier.other)", () => {
+  it("identifier.alignment: #align with one of the five words", () => {
+    expect(text(aligned("center", "x"))).toBe("#align(center)[x]");
+  });
+
+  it("construction.md 8.3: a justified paragraph is #par(justify: true)", () => {
+    expect(text(justified("x"))).toBe("#par(justify: true)[x]");
+  });
+
+  it("construction.md 8.13: a word outside the five is left out (identifier.other) and the paragraph has no wrapper", () => {
+    const r = serialize(doc(aligned("justify", "x")));
+    expect(r.text).toBe("x");
+    expect(r.losses).toEqual([{ where: W, field: "textAlign", rule: "identifier.other" }]);
+  });
+});
+
+describe("tracked changes (construction.md part 4)", () => {
+  it("construction.md part 4: insertion and deletion wrap their blocks", () => {
+    expect(text(change("underline", p("A"), p("B")), change("strike", p("C")))).toBe(
+      "#underline[A\n\nB]\n\n#strike[C]",
+    );
+  });
+});
+
+// ─── Headings ──────────────────────────────────────────────────────────
+
+describe("headings (DS2-22, DS2-41, DS2-52, R15 (1))", () => {
+  it("DS2-41: depth 1 and depth 6 in marker form", () => {
+    expect(text(h(1, "A"), h(6, "B"))).toBe("= A\n\n====== B");
+  });
+
+  it("DS2-41: depth 7 is written #heading(depth: 7)", () => {
+    expect(text(h(7, "A"))).toBe("#heading(depth: 7)[A]");
+  });
+
+  it("DS2-22, DS2-52: a <name> label directly in the body gives function form", () => {
+    expect(text(h(1, "A", label("intro")))).toBe("#heading(depth: 1)[A<intro>]");
+  });
+
+  it('DS2-52: a label written #label("…") leaves the heading in marker form', () => {
+    expect(text(h(1, "A", label("Bookmark 1"), " b"))).toBe('= A#label("Bookmark 1") b');
+  });
+
+  it("R15 (1): a <name> label inside a footnote inside the heading does not count", () => {
+    expect(text(h(1, "A", fn(p("B", label("x")))))).toBe("= A#footnote[B<x>]");
+  });
+
+  it("DS2-22: a depth the integer writer cannot carry (integer.not-positive) writes a paragraph", () => {
+    const r = serialize(doc(h(0, "A")));
+    expect(r.text).toBe("A");
+    expect(r.losses).toEqual([{ where: W, field: "level", rule: "integer.not-positive" }]);
+  });
+
+  it("DS2-22, DS2-40: a depth above 2^32 − 1 (integer.too-large) writes a paragraph", () => {
+    const r = serialize(doc(h(2 ** 32, "A")));
+    expect(r.text).toBe("A");
+    expect(r.losses).toEqual([{ where: W, field: "level", rule: "integer.too-large" }]);
+  });
+});
+
+// ─── Sections and line comments ────────────────────────────────────────
+
+describe("sections (DS2-8, DS2-49, R3, R15 (2), R19 (2))", () => {
+  it("DS2-49: a section with one paragraph: the comment, one newline, the paragraph", () => {
+    expect(text(section("S", p("A")))).toBe("// Section: S\nA");
+  });
+
+  it("DS2-49: a section with two blocks, joined to each other by the blank line", () => {
+    expect(text(section("S", p("A"), p("B")))).toBe("// Section: S\nA\n\nB");
+  });
+
+  it("DS2-49: a block, then a section: the comment is joined to the block before it by the blank line", () => {
+    expect(text(p("Z"), section("S", p("A")))).toBe("Z\n\n// Section: S\nA");
+  });
+
+  it("R19 (2): a section with no blocks, then a block: the comment, three newlines, the block", () => {
+    expect(text(section("S"), p("Z"))).toBe("// Section: S\n\n\nZ");
+  });
+
+  it("R3, R15 (2): a line comment that is the last thing written has no newline after it", () => {
+    expect(text(p("Z"), section("S"))).toBe("Z\n\n// Section: S");
+  });
+
+  it("R3: a line comment that is the last thing inside a bracket is followed by a newline before the ]", () => {
+    expect(text(p("a", fn(section("S")), "b"))).toBe("a#footnote[// Section: S\n]b");
+  });
+
+  it("DS2-8: a section with no name is // Section", () => {
+    expect(text(section(undefined, p("A")))).toBe("// Section\nA");
+  });
+
+  it("DS2-8: a name holding a newline character is left out (newline.chars) and the header is // Section", () => {
+    const r = serialize(doc(section("a b", p("A"))));
+    expect(r.text).toBe("// Section\nA");
+    expect(r.losses).toEqual([{ where: W, field: "name", rule: "newline.chars" }]);
+  });
+});
+
+// ─── Newlines inside inline containers (R8, R13, R14) ─────────────────
+
+describe("newlines inside a heading (R8, R13, R14)", () => {
+  it("R13: a block comment whose value holds a newline is written as it is, inside a heading", () => {
+    expect(text(h(1, "a", image("x\ny"), "b"))).toBe("= a/* [image: x\ny] */b");
+  });
+
+  it("R13: a link target holding a newline is written as it is, inside a heading", () => {
+    expect(text(h(1, "a", link("x\ny", "c")))).toBe('= a#link("x\ny")[c]');
+  });
+
+  it("R14: a footnote holding a list inside a heading: the footnote's blocks are written as anywhere", () => {
+    expect(text(h(1, "a", fn(list("x", "y"))))).toBe("= a#footnote[\n- x\n- y]");
+  });
+});
+
+// ─── Tables ────────────────────────────────────────────────────────────
+
+describe("tables (construction.md lines 8.8 to 8.10; R19 (4))", () => {
+  const table = (columns: number, cells: TableCell[], widths?: (string | undefined)[]): Block => ({
+    kind: "table",
+    columns: at(columns, "columns"),
+    ...(widths !== undefined
+      ? { widths: widths.map((w) => (w === undefined ? undefined : at(w, "columnWidth"))) }
+      : {}),
+    cells,
+  });
+
+  it("R19 (4): the table call on several lines, cells joined by a comma and a space", () => {
+    expect(text(table(2, [cell(p("a")), cell(p("b")), cell(p("c")), cell(p("d"))]))).toBe(
+      "#table(\n  columns: 2,\n  [a], [b], [c], [d]\n)",
+    );
+  });
+
+  it("length.table-column: a width tuple, with the fixed 1fr for a column with no width", () => {
+    expect(text(table(2, [cell(p("a")), cell(p("b"))], ["2cm", undefined]))).toBe(
+      "#table(\n  columns: (2cm, 1fr),\n  [a], [b]\n)",
+    );
+  });
+
+  it("DS2-11: widths that are all left out count as absent, so the count is written", () => {
+    const r = serialize(doc(table(2, [cell(p("a")), cell(p("b"))], ["5em", "auto"])));
+    expect(r.text).toBe("#table(\n  columns: 2,\n  [a], [b]\n)");
+    expect(r.losses).toEqual([
+      { where: W, field: "columnWidth", rule: "length.unit-suffix" },
+      { where: W, field: "columnWidth", rule: "length.number" },
+    ]);
+  });
+
+  it("construction.md 8.8: a merged cell is table.cell(colspan: …, rowspan: …)", () => {
+    const merged: TableCell = {
+      colspan: at(2, "colSpan"),
+      rowspan: at(3, "rowSpan"),
+      blocks: [p("a")],
+    };
+    expect(text(table(2, [merged, { colspan: at(2, "colSpan"), blocks: [p("b")] }]))).toBe(
+      "#table(\n  columns: 2,\n  table.cell(colspan: 2, rowspan: 3)[a], table.cell(colspan: 2)[b]\n)",
+    );
+  });
+
+  it("DS2-11: a span left out (integer.not-positive) is not written, and the cell is", () => {
+    const r = serialize(doc(table(1, [{ colspan: at(0, "colSpan"), blocks: [p("a")] }])));
+    expect(r.text).toBe("#table(\n  columns: 1,\n  [a]\n)");
+    expect(r.losses).toEqual([{ where: W, field: "colSpan", rule: "integer.not-positive" }]);
+  });
+
+  it("DS2-11: a column count left out (integer.not-positive) is not written", () => {
+    const r = serialize(doc(table(0, [cell(p("a"))])));
+    expect(r.text).toBe("#table(\n  [a]\n)");
+    expect(r.losses).toEqual([{ where: W, field: "columns", rule: "integer.not-positive" }]);
+  });
+});
+
+// ─── Lists ─────────────────────────────────────────────────────────────
+
+describe("lists in marker form (construction.md part 4)", () => {
+  it("markup.list-item-end: nested lists are indented two spaces per level", () => {
+    expect(text(list(item("a", list(item("b", list("c")))), "d"))).toBe("- a\n  - b\n    - c\n- d");
+  });
+
+  it("markup.list-item-end: an ordered list uses +", () => {
+    expect(text(enumList("a", "b"))).toBe("+ a\n+ b");
+  });
+});
+
+describe("a list after a list of the same kind (DS2-34, R19 (1), R19 (3))", () => {
+  it("DS2-34: two lists with nothing between: the second in function form", () => {
+    expect(text(list("a"), list("b"))).toBe("- a\n\n#list([b])");
+  });
+
+  it("DS2-34: a comment between keeps them one list, so the second is in function form", () => {
+    expect(text(list("a"), p(image("x")), list("b"))).toBe("- a\n\n/* [image: x] */\n\n#list([b])");
+  });
+
+  it("DS2-34: a label between keeps them one list, so the second is in function form", () => {
+    expect(text(list("a"), p(label("l")), list("b"))).toBe("- a\n\n<l>\n\n#list([b])");
+  });
+
+  it("DS2-34: a section's line comment between keeps them one list", () => {
+    expect(text(list("a"), section("S", list("b")))).toBe("- a\n\n// Section: S\n#list([b])");
+  });
+
+  it("DS2-34: a paragraph between: the second stays in marker form", () => {
+    expect(text(list("a"), p("P"), list("b"))).toBe("- a\n\nP\n\n- b");
+  });
+
+  it("R19 (3): an empty paragraph writes only white space, so the second is in function form", () => {
+    expect(text(list("a"), p(), list("b"))).toBe("- a\n\n\n\n#list([b])");
+  });
+
+  it("R19 (1): three lists in a row: the second and the third in function form", () => {
+    expect(text(list("a"), list("b"), list("c"))).toBe("- a\n\n#list([b])\n\n#list([c])");
+  });
+
+  it("DS2-34: an ordered list after an unordered one stays in marker form", () => {
+    expect(text(list("a"), enumList("b"))).toBe("- a\n\n+ b");
+  });
+
+  it("DS2-34: two ordered lists: the second is #enum", () => {
+    expect(text(enumList("a"), enumList("b", "c"))).toBe("+ a\n\n#enum([b], [c])");
+  });
+});
+
+describe("a list first inside a bracket (DS2-42, R14)", () => {
+  const nested = (): Block => list(item("x", list("y")));
+
+  it("DS2-42: a list first in a footnote, with a nested level: a newline right after the [", () => {
+    expect(text(p("a", fn(nested())))).toBe("a#footnote[\n- x\n  - y]");
+  });
+
+  it("DS2-42: a list first in a table cell, with a nested level", () => {
+    const table: Block = { kind: "table", columns: at(1, "columns"), cells: [cell(nested())] };
+    expect(text(table)).toBe("#table(\n  columns: 1,\n  [\n- x\n  - y]\n)");
+  });
+
+  it("DS2-42: a list first in a tracked change's wrapper, with a nested level", () => {
+    expect(text(change("underline", nested()))).toBe("#underline[\n- x\n  - y]");
+  });
+
+  it("DS2-42: a list that is not first in its bracket gets no newline after the [", () => {
+    expect(text(p("a", fn(p("f"), list("x"))))).toBe("a#footnote[f\n\n- x]");
+  });
+
+  it("R14: a footnote whose first block is a list, inside a heading", () => {
+    expect(text(h(1, "a", fn(list("x")), "b"))).toBe("= a#footnote[\n- x]b");
+  });
+
+  it("R14: a footnote whose first block is a list, inside a list item; the next item is a sibling", () => {
+    expect(text(list(item(["a", fn(list("x"))]), "b"))).toBe("- a#footnote[\n- x]\n- b");
+  });
+});
+
+describe("an item with children in function form (DS2-43, DS2-48)", () => {
+  it("DS2-43: a bullet list's item with a child: [, the text, a newline, the child at column 0, ]", () => {
+    expect(text(list("a"), list(item("b", list("c")), "d"))).toBe("- a\n\n#list([b\n- c], [d])");
+  });
+
+  it("DS2-43: an enum's item with a child", () => {
+    expect(text(enumList("a"), enumList(item("b", enumList("c"))))).toBe("+ a\n\n#enum([b\n+ c])");
+  });
+
+  it("DS2-43: a grandchild is two spaces in under a child at column 0", () => {
+    expect(text(list("a"), list(item("b", list(item("c", list("d"))))))).toBe(
+      "- a\n\n#list([b\n- c\n  - d])",
+    );
+  });
+
+  it("DS2-43: an item with a child and no text: the bracket starts with the newline", () => {
+    expect(text(list("a"), list(item("", list("c"))))).toBe("- a\n\n#list([\n- c])");
+  });
+
+  it("DS2-48: an item whose text ends in a space, with a child: the space is a string", () => {
+    expect(text(list("a"), list(item("b ", list("c"))))).toBe('- a\n\n#list([b#" "\n- c])');
+  });
+});
+
+// ─── A single space (DS2-50; DS2-35, DS2-46, DS2-48 as its cases) ───────
+
+describe("DS2-50 case 1: a single space at an edge is a string (markup.edge-space)", () => {
+  it("DS2-35: at the start and the end of a paragraph", () => {
+    expect(text(p(" XB "))).toBe('#" "XB#" "');
+  });
+
+  it("DS2-50: at the start and the end of a paragraph inside #align(…)[…]", () => {
+    expect(text(aligned("left", " XB "))).toBe('#align(left)[#" "XB#" "]');
+  });
+
+  it("DS2-50: at the start and the end of a paragraph inside #par(justify: true)[…]", () => {
+    expect(text(justified(" XB "))).toBe('#par(justify: true)[#" "XB#" "]');
+  });
+
+  it("DS2-35: at the start and the end of a heading body in marker form", () => {
+    expect(text(h(1, " XB "))).toBe('= #" "XB#" "');
+  });
+
+  it("DS2-35: at the start and the end of a heading body in function form", () => {
+    expect(text(h(7, " XB "))).toBe('#heading(depth: 7)[#" "XB#" "]');
+  });
+
+  it("DS2-35: at the start and the end of a list item's text in marker form", () => {
+    expect(text(list(" XB "))).toBe('- #" "XB#" "');
+  });
+
+  it("DS2-48: at the end of a list item's text in marker form with a child list after it", () => {
+    expect(text(list(item(" XB ", list("c"))))).toBe('- #" "XB#" "\n  - c');
+  });
+
+  it("DS2-35: at the start and the end of a list item's text in function form", () => {
+    expect(text(list("a"), list(" XB "))).toBe('- a\n\n#list([#" "XB#" "])');
+  });
+
+  it("DS2-48: at the end of a list item's text in function form with a child list after it", () => {
+    expect(text(list("a"), list(item(" XB ", list("c"))))).toBe('- a\n\n#list([#" "XB#" "\n- c])');
+  });
+
+  it("DS2-50: at the start and the end of a table cell's content", () => {
+    const table: Block = { kind: "table", columns: at(1, "columns"), cells: [cell(p(" XB "))] };
+    expect(text(table)).toBe('#table(\n  columns: 1,\n  [#" "XB#" "]\n)');
+  });
+
+  it("DS2-50: at the start and the end of a footnote's content", () => {
+    expect(text(p("a", fn(p(" XB ")), "b"))).toBe('a#footnote[#" "XB#" "]b');
+  });
+});
+
+describe("DS2-50: nothing between but comments, labels, call brackets and nodes that write nothing", () => {
+  it("DS2-45: a comment between the space and a paragraph's start and end", () => {
+    expect(text(p(image("x"), " XB ", image("y")))).toBe(
+      '/* [image: x] */#" "XB#" "/* [image: y] */',
+    );
+  });
+
+  it("DS2-45: a label between the space and a paragraph's start and end", () => {
+    expect(text(p(label("l"), " XB ", label("m")))).toBe('<l>#" "XB#" "<m>');
+  });
+
+  it("DS2-50: just inside the [ of a call that starts the paragraph", () => {
+    expect(text(p(strong(" XB"), "c"))).toBe('#strong[#" "XB]c');
+  });
+
+  it("DS2-50: just inside the ] of a call that ends the paragraph", () => {
+    expect(text(p("c", strong("XB ")))).toBe('c#strong[XB#" "]');
+  });
+
+  it("DS2-50: two nested calls' brackets between the space and a paragraph's start and end", () => {
+    expect(text(p(strong(emph(" XB "))))).toBe('#strong[#emph[#" "XB#" "]]');
+  });
+
+  it("DS2-50: a node that writes nothing between the space and a paragraph's start and end", () => {
+    const r = serialize(doc(p(nothing, " XB ", nothing)));
+    expect(r.text).toBe('#" "XB#" "');
+    expect(r.losses.map((l) => l.rule)).toEqual(["string.link-target", "string.link-target"]);
+  });
+
+  it("DS2-50: a comment and a call's bracket between the space and a list item's text edges", () => {
+    expect(text(list(item([image("x"), strong(" XB "), image("y")])))).toBe(
+      '- /* [image: x] */#strong[#" "XB#" "]/* [image: y] */',
+    );
+  });
+});
+
+describe("DS2-50 case 2: a single space next to a line break (DS2-46)", () => {
+  it("DS2-46: a space before a line break", () => {
+    expect(text(p("a ", br, "b"))).toBe('a#" "\\ b');
+  });
+
+  it("DS2-46: a space after a line break", () => {
+    expect(text(p("a", br, " b"))).toBe('a\\ #" "b');
+  });
+
+  it("DS2-50: a space just inside a call's ] when a line break follows the call", () => {
+    expect(text(p("a", strong("b "), br, "c"))).toBe('a#strong[b#" "]\\ c');
+  });
+});
+
+describe("DS2-50 case 3: a single space before a footnote call", () => {
+  it("DS2-50: a space before a footnote call is a string", () => {
+    expect(text(p("a ", fn(p("f")), "b"))).toBe('a#" "#footnote[f]b');
+  });
+
+  it("DS2-50: a space after a footnote call is plain", () => {
+    expect(text(p("a", fn(p("f")), " b"))).toBe("a#footnote[f] b");
+  });
+
+  it("DS2-50: a space just inside a call's ] when a footnote call follows the call is a string", () => {
+    expect(text(p("a", strong("b "), fn(p("f")), "c"))).toBe('a#strong[b#" "]#footnote[f]c');
+  });
+});
+
+describe("DS2-50 case 4: a single space after a single space written plain (markup.space-after-space)", () => {
+  it("DS2-50: across a call's [: the first plain, the second a string", () => {
+    expect(text(p("a ", strong(" b")))).toBe('a #strong[#" "b]');
+  });
+
+  it("DS2-50: across a call's ]", () => {
+    expect(text(p(strong("a "), " b"))).toBe('#strong[a ]#" "b');
+  });
+
+  it("DS2-50: across the ] and [ of two calls", () => {
+    expect(text(p(strong("a "), emph(" b")))).toBe('#strong[a ]#emph[#" "b]');
+  });
+
+  it("DS2-50: across a label", () => {
+    expect(text(p("a ", label("l"), " b"))).toBe('a <l>#" "b');
+  });
+
+  it("DS2-50: across a block comment", () => {
+    expect(text(p("a ", image("x"), " b"))).toBe('a /* [image: x] */#" "b');
+  });
+
+  it("DS2-50: across a node that writes nothing", () => {
+    expect(text(p("a ", nothing, " b"))).toBe('a #" "b');
+  });
+
+  it("DS2-50: three in a row across two brackets: plain, string, plain", () => {
+    expect(text(p("a ", strong(" "), " b"))).toBe('a #strong[#" "] b');
+  });
+});
+
+describe("DS2-50: a single space written plain (markup.other)", () => {
+  it("DS2-50: between two words", () => {
+    expect(text(p("a b"))).toBe("a b");
+  });
+
+  it("DS2-50: just inside a call's bracket in mid-paragraph", () => {
+    expect(text(p("a", strong(" b"), "c"))).toBe("a#strong[ b]c");
+  });
+
+  it("DS2-50: a call in mid-paragraph whose whole body is the space", () => {
+    expect(text(p("a", strong(" "), "b"))).toBe("a#strong[ ]b");
+  });
+
+  it("DS2-17, DS2-50: right after a string written for a run of spaces", () => {
+    expect(text(p("a  ", strong(" b")))).toBe('a#"  "#strong[ b]');
+  });
+
+  it("DS2-45: a label that follows an edge string at the end of a body marks the string", () => {
+    expect(text(p("XB ", label("l")))).toBe('XB#" "<l>');
+  });
+});
+
+describe("DS2-37: newline characters and tabs become spaces before the space rules", () => {
+  it("DS2-16, DS2-17: a newline next to a space makes a run of two, written as a string", () => {
+    expect(text(p("a\n b"))).toBe('a#"  "b');
+  });
+
+  it("DS2-37: CR LF is two spaces, written as a string of two", () => {
+    expect(text(p("a\r\nb"))).toBe('a#"  "b');
+  });
+
+  it("DS2-16: a lone newline is a single plain space between two words", () => {
+    expect(text(p("a b"))).toBe("a b");
+  });
+
+  it("DS2-17: a tab is a space and is recorded (markup.tab)", () => {
+    const r = serialize(doc(p("a\tb")));
+    expect(r.text).toBe("a b");
+    expect(r.losses).toEqual([{ where: W, field: "text", rule: "markup.tab" }]);
+  });
+
+  it("DS2-17: a run of two or more spaces in one text is one string", () => {
+    expect(text(p("a   b"))).toBe('a#"   "b');
+  });
+});
