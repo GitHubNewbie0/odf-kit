@@ -892,7 +892,6 @@ describe("bare length: what each argument accepts (DS2-13, DS2-14, DS2-15, DS2-1
     expect(r.context).toBe("bare-length");
     expect(r.chars).toEqual([]);
     expect(r.writer).toBe("as-is");
-    expect(r.writerWhen).toBeUndefined();
     expect(r.when).toMatch(/width/);
     expect(r.when).toMatch(/height/);
     expect(r.when).toMatch(/auto/);
@@ -924,6 +923,98 @@ describe("bare length: what each argument accepts (DS2-13, DS2-14, DS2-15, DS2-1
       expect(r.when).toMatch(word);
     expect(cites(r, GRID, 462)).toBe(true);
     expect(cites(r, CONTAINER, 518, 520)).toBe(true);
+  });
+});
+
+describe("bare length: the writer's condition on each row (DS2-11, DS2-51)", () => {
+  // T4: DS2-11 (construction.md 5.2) — the length writer writes an ODF length
+  // whose unit is pt, mm, cm or in, with or without a leading -; pc and px go
+  // through DS2-44 and DS2-47. T1: ODF 1.4's length is
+  // -?([0-9]+(\.[0-9]*)?|\.[0-9]+) and one of cm mm in pt pc px
+  // (OpenDocument-v1.4-schema.rng:6951-6955). DS2-51 gives each of the six rows
+  // the part of that condition it is about, since each row's when is Typst's
+  // and wider (R12).
+  it.each([
+    ["length.sign", "a leading - or no sign; U+2212 is left out", "DS2-11; DS2-13; DS2-51"],
+    [
+      "length.number",
+      "ODF's number: ASCII digits with an optional . and ASCII digits after it, which may be none, or a . and ASCII digits; no exponent",
+      "DS2-11; DS2-51",
+    ],
+    ["length.unit-suffix", "pt, mm, cm or in, with nothing after it", "DS2-11; DS2-51"],
+    [
+      "length.other-suffix",
+      "pc or px, written in another form; any other suffix is left out",
+      "DS2-11; DS2-44; DS2-47; DS2-51",
+    ],
+    ["length.page-size", "a length; auto is not written from a document value", "DS2-11; DS2-51"],
+    ["length.table-column", "a length", "DS2-11; DS2-51"],
+  ])("DS2-51: %s has writerWhen %j, choice %s", (id, writerWhen, choice) => {
+    const r = row(id);
+    expect(r.context).toBe("bare-length");
+    expect(r.writerWhen).toBe(writerWhen);
+    expect(r.choice).toBe(choice);
+  });
+
+  // T4: DS2-51 — no row's when changes: each still states Typst's condition.
+  it.each([
+    [
+      "length.sign",
+      "before the number: a token of its own (lexer.rs:883), read inside an argument list as a unary operator (parser.rs:610-621)",
+    ],
+    [
+      "length.number",
+      "the number of a length: ASCII digits, with a . and more ASCII digits only when the . is not followed by another . or by an identifier start (lexer.rs:976-992), or a . followed by ASCII digits (857, 984-985); an e or E starts an exponent unless the next two characters are em (995-999)",
+    ],
+    [
+      "length.unit-suffix",
+      "directly after the number: the run of ASCII letters, digits and % that follows it (lexer.rs:1003) is one of these",
+    ],
+    [
+      "length.other-suffix",
+      "directly after the number, a suffix that is not among those of row length.unit-suffix, as pc or px",
+    ],
+    [
+      "length.page-size",
+      "the value given to page's width or height, each declared Smart<Length> (page.rs:81-88, 97-103): it takes auto or a length (auto.rs:241-243, 255-262; value.rs:592-595, 622); pt, mm, cm and in make a length (value.rs:100-106; abs.rs:242-245; length.rs:207-210), and a ratio (%, value.rs:111), a relative length or a fraction (fr, value.rs:110) is not one and is refused",
+    ],
+    [
+      "length.table-column",
+      "an item of the array given to table's columns (table.rs:139-141): each is cast to Sizing (grid/mod.rs:462), which takes auto, a Rel<Length> or an Fr (container.rs:468-479, 511-521), so auto, a length, a ratio, a relative length (value.rs:625-629) or a fraction (value.rs:630; auto.rs:48-49); the grid's docs list the same three kinds of track size (grid/mod.rs:39-58)",
+    ],
+  ])("DS2-51: %s keeps its when", (id, when) => {
+    expect(row(id).when).toBe(when);
+  });
+
+  // T4: DS2-18, DS2-51 — length.page-margin keeps its writerWhen and choice.
+  it("DS2-18: length.page-margin keeps writerWhen and choice DS2-18", () => {
+    const r = row("length.page-margin");
+    expect(r.writerWhen).toBe("the margin is a length; a margin given in % is left out");
+    expect(r.choice).toBe("DS2-18");
+  });
+
+  // T4: DS2-15, DS2-51 — length.trailing-dot is not changed.
+  it("DS2-15: length.trailing-dot has no writerWhen and keeps its when", () => {
+    const r = row("length.trailing-dot");
+    expect(r.writerWhen).toBeUndefined();
+    expect(r.choice).toBeUndefined();
+    expect(r.writer).toBe("other-form");
+    expect(r.when).toBe(
+      "a . directly after the digits and directly before the unit's letters, as in 21.cm: the . is followed by an identifier start, so it is not read as a decimal point (lexer.rs:986-992)",
+    );
+  });
+
+  // T4: DS2-11 (construction.md 5.3) — the font-size writer writes String(n)
+  // with an optional leading -, never U+2212, though Typst's sign takes both
+  // (lexer.rs:883): the same difference as length.sign's.
+  it("DS2-11: font-size.sign has writerWhen a leading - or no sign, choice DS2-11, and keeps its when", () => {
+    const r = row("font-size.sign");
+    expect(r.writerWhen).toBe("a leading - or no sign; U+2212 is left out");
+    expect(r.choice).toBe("DS2-11");
+    expect(r.chars).toEqual(["-", "−"]);
+    expect(r.when).toBe(
+      "before the number: a token of its own (lexer.rs:883), read inside an argument list as a unary operator (parser.rs:610-621)",
+    );
   });
 });
 

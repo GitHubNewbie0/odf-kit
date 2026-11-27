@@ -45,7 +45,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T4: bump on any change that alters the generated output.
-const EXTRACTOR_VERSION = "1.4.0";
+const EXTRACTOR_VERSION = "1.5.0";
 const EXTRACTOR_NAME = "tools/extract-typst-syntax.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -318,10 +318,15 @@ const ROWS = [
     context: "bare-length",
     chars: [...DIGITS, "."],
     when: "the number of a length: ASCII digits, with a . and more ASCII digits only when the . is not followed by another . or by an identifier start (lexer.rs:976-992), or a . followed by ASCII digits (857, 984-985); an e or E starts an exponent unless the next two characters are em (995-999)",
+    // T4: DS2-11, DS2-51 — the writer takes ODF's number (ODF 1.4 length,
+    // OpenDocument-v1.4-schema.rng:6951-6955), which has no exponent.
+    writerWhen:
+      "ODF's number: ASCII digits with an optional . and ASCII digits after it, which may be none, or a . and ASCII digits; no exponent",
+    choice: "DS2-11; DS2-51",
     effect: "one number token; Typst reads the number before the unit into a 64-bit float (ast.rs:1379-1404)",
     writer: "as-is",
     source: [src(LEXER, "857"), src(LEXER, "963-1013"), src(AST, "1379-1404")],
-    basis: "DS2-36; DS2-12",
+    basis: "DS2-36; DS2-12; DS2-11; DS2-51",
   },
   {
     id: "length.trailing-dot",
@@ -338,36 +343,51 @@ const ROWS = [
     context: "bare-length",
     chars: ["pt", "mm", "cm", "in", "deg", "rad", "em", "fr", "%"],
     when: "directly after the number: the run of ASCII letters, digits and % that follows it (lexer.rs:1003) is one of these",
+    // T4: DS2-11, DS2-51 — of Typst's nine, the writer takes the four that are
+    // also ODF units; anything after the unit counts against this row.
+    writerWhen: "pt, mm, cm or in, with nothing after it",
+    choice: "DS2-11; DS2-51",
     effect: "the number's unit (ast.rs:1391-1401)",
     writer: "as-is",
     source: [src(LEXER, "1017"), src(LEXER, "1003"), src(AST, "1391-1401")],
     literal: { from: 0, parse: "stringLiterals", set: ["pt", "mm", "cm", "in", "deg", "rad", "em", "fr", "%"] },
+    basis: "DS2-11; DS2-51",
   },
   {
     id: "length.other-suffix",
     context: "bare-length",
     chars: [],
     when: "directly after the number, a suffix that is not among those of row length.unit-suffix, as pc or px",
+    // T4: DS2-11, DS2-44, DS2-47, DS2-51 — only the two ODF units Typst lacks
+    // get another form, core's canonical form; any other suffix is left out.
+    writerWhen: "pc or px, written in another form; any other suffix is left out",
+    choice: "DS2-11; DS2-44; DS2-47; DS2-51",
     effect: "an error: the suffix is not a unit Typst has",
     writer: "other-form",
     source: [src(LEXER, "1003"), src(LEXER, "1015-1019")],
-    basis: "DS2-14",
+    basis: "DS2-14; DS2-11; DS2-44; DS2-47; DS2-51",
   },
   {
     id: "length.sign",
     context: "bare-length",
     chars: ["-", "\u2212"],
     when: "before the number: a token of its own (lexer.rs:883), read inside an argument list as a unary operator (parser.rs:610-621)",
+    // T4: DS2-11, DS2-13, DS2-51 \u2014 ODF's length has only an optional leading -.
+    writerWhen: "a leading - or no sign; U+2212 is left out",
+    choice: "DS2-11; DS2-13; DS2-51",
     effect: "the length negated",
     writer: "as-is",
     source: [src(LEXER, "883"), src(PARSER, "610-621")],
-    basis: "DS2-13",
+    basis: "DS2-13; DS2-11; DS2-51",
   },
   {
     id: "length.page-size",
     context: "bare-length",
     chars: [],
     when: "the value given to page's width or height, each declared Smart<Length> (page.rs:81-88, 97-103): it takes auto or a length (auto.rs:241-243, 255-262; value.rs:592-595, 622); pt, mm, cm and in make a length (value.rs:100-106; abs.rs:242-245; length.rs:207-210), and a ratio (%, value.rs:111), a relative length or a fraction (fr, value.rs:110) is not one and is refused",
+    // T4: DS2-11, DS2-51 — a document value is written only as a length.
+    writerWhen: "a length; auto is not written from a document value",
+    choice: "DS2-11; DS2-51",
     effect:
       "the page's width or height; anything else is an error that lists what was expected and the type found (cast.rs:309-335; auto.rs:233-235)",
     writer: "as-is",
@@ -383,7 +403,7 @@ const ROWS = [
       src(LENGTH, "207-210"),
       src(CAST, "309-335"),
     ],
-    basis: "DS2-12; DS2-13; DS2-14; DS2-15",
+    basis: "DS2-12; DS2-13; DS2-14; DS2-15; DS2-11; DS2-51",
   },
   {
     id: "length.page-margin",
@@ -409,6 +429,10 @@ const ROWS = [
     context: "bare-length",
     chars: [],
     when: "an item of the array given to table's columns (table.rs:139-141): each is cast to Sizing (grid/mod.rs:462), which takes auto, a Rel<Length> or an Fr (container.rs:468-479, 511-521), so auto, a length, a ratio, a relative length (value.rs:625-629) or a fraction (value.rs:630; auto.rs:48-49); the grid's docs list the same three kinds of track size (grid/mod.rs:39-58)",
+    // T4: DS2-11, DS2-51 — a document value is written only as a length; a
+    // fixed 1fr for a column with no width is engine syntax, not a value.
+    writerWhen: "a length",
+    choice: "DS2-11; DS2-51",
     effect: "the column's width",
     writer: "as-is",
     source: [
@@ -420,7 +444,7 @@ const ROWS = [
       src(AUTO, "48-49"),
       src(VALUE, "625-630"),
     ],
-    basis: "DS2-12; DS2-13; DS2-14; DS2-15",
+    basis: "DS2-12; DS2-13; DS2-14; DS2-15; DS2-11; DS2-51",
   },
 
   // ── Font size ───────────────────────────────────────────────────────
@@ -438,10 +462,14 @@ const ROWS = [
     context: "font-size",
     chars: ["-", "\u2212"],
     when: "before the number: a token of its own (lexer.rs:883), read inside an argument list as a unary operator (parser.rs:610-621)",
+    // T4: DS2-11 (construction.md 5.3) \u2014 the writer writes String(n), whose
+    // only sign is a leading -.
+    writerWhen: "a leading - or no sign; U+2212 is left out",
+    choice: "DS2-11",
     effect: "the size negated",
     writer: "as-is",
     source: [src(LEXER, "883"), src(PARSER, "610-621")],
-    basis: "DS2-13",
+    basis: "DS2-13; DS2-11",
   },
   {
     id: "font-size.not-a-number",
