@@ -45,7 +45,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T4: bump on any change that alters the generated output.
-const EXTRACTOR_VERSION = "1.5.0";
+const EXTRACTOR_VERSION = "1.6.0";
 const EXTRACTOR_NAME = "tools/extract-typst-syntax.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -972,11 +972,12 @@ const ROWS = [
     id: "markup.list-after-list",
     context: "markup-text",
     chars: [],
-    when: "list items of one kind are joined into one list by the grouping rule for lists and enums: an item of the list's kind starts or continues the group, a space or a paragraph break may stand inside it, and any other element ends it; a style for the list's own element or for align also ends it (typst-realize lib.rs:1095-1099, 1104-1121, 130-149); a comment is trivia, not an element (kind.rs:369-378); a label is not an element in the content (typst-eval markup.rs:52-72), and the tags realization puts around a labelled element (lib.rs:413-432) are pushed into the sink before any grouping rule sees them (249-252, 282) and are not members of a list's grouping (117-120, 1108): it takes them out and visits them after the list (956-972, 978-980)",
+    when: "list items of one kind are joined into one list by the grouping rule for lists and enums: an item of the list's kind starts or continues the group, a space or a paragraph break may stand inside it, and any other element ends it; a style for the list's own element or for align also ends it (typst-realize lib.rs:1095-1099, 1104-1121, 130-149); a comment is trivia, not an element (kind.rs:369-378); a label is not an element in the content (typst-eval markup.rs:52-72), and the tags realization puts around a labelled element (lib.rs:413-432) are pushed into the sink before any grouping rule sees them (249-252, 282) and are not members of a list's grouping (117-120, 1108): it takes them out and visits them after the list (956-972, 978-980); the body of underline and strike, which the writer puts around blocks for a tracked change, and of the calls it writes around inline content, strong, emph, sub, super and highlight, enters the content with only a style added, and a link's body with a style and a marker whose own rule gives the body (typst-layout rules.rs:114-122, 220-233, 534-574, 576-589, 606-619, 621-639), text(…)[…] gives its body with styles and no element of its own (typst-library text/mod.rs:923-931), and realization walks a styled element's child into the same sink (typst-realize lib.rs:266-278); a styled element's styles end a grouping only when the rule's interrupt names the element they are for (682-684, 815-833), and the list rule's names only the list's own element and align (1104-1121), so such a call's brackets put no element between two lists",
     writerWhen:
-      "since the last item of a list of the same kind in the same container, the serializer has written nothing but white space, comments and labels",
-    choice: "DS2-34",
-    effect: "the second list's items join the first list's: Typst makes one list where the document has two",
+      "since the last item of a list of the same kind in the same container, the serializer has written nothing but white space, comments, labels and the brackets of calls that add only a style: a tracked change's underline or strike around blocks, and the inline calls strong, emph, underline, strike, super, sub, link, text and highlight",
+    choice: "DS2-34; DS2-53",
+    effect:
+      "the second list's items join the first list's, and so do those of a list inside a tracked change's underline or strike next to a list of the same kind: Typst makes one list where the document has two",
     writer: "other-form",
     source: [
       src(REALIZE, "130-149"),
@@ -990,8 +991,18 @@ const ROWS = [
       src(REALIZE, "413-432"),
       src(REALIZE, "956-972"),
       src(REALIZE, "978-980"),
+      src(RULES, "114-122"),
+      src(RULES, "220-233"),
+      src(RULES, "534-574"),
+      src(RULES, "576-589"),
+      src(RULES, "606-619"),
+      src(RULES, "621-639"),
+      src(TEXT_MOD, "923-931"),
+      src(REALIZE, "266-278"),
+      src(REALIZE, "682-684"),
+      src(REALIZE, "815-833"),
     ],
-    basis: "DS2-23; DS2-34",
+    basis: "DS2-23; DS2-34; DS2-53",
   },
   {
     id: "markup.list-item-end",

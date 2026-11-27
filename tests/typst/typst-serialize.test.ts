@@ -670,6 +670,122 @@ describe("an item with children in function form (DS2-43, DS2-48)", () => {
   });
 });
 
+// T3: markup.list-after-list — a call that adds only a style puts no element
+// between two lists, so its brackets are passed over (T4: DS2-53).
+describe("a list after a list across a tracked change's wrapper (DS2-53, markup.list-after-list)", () => {
+  it("DS2-53: a list, then a tracked change holding a list of the same kind: function form, no newline after the [", () => {
+    // DS2-42's newline is for marker form only.
+    expect(text(list("a"), change("underline", list("b")))).toBe("- a\n\n#underline[#list([b])]");
+  });
+
+  it("DS2-53: the same with strike", () => {
+    expect(text(list("a"), change("strike", list("b")))).toBe("- a\n\n#strike[#list([b])]");
+  });
+
+  it("DS2-53: the same with two enums", () => {
+    expect(text(enumList("a"), change("underline", enumList("b")))).toBe(
+      "+ a\n\n#underline[#enum([b])]",
+    );
+  });
+
+  it("DS2-53: a tracked change holding a list, then a list of the same kind: the second in function form", () => {
+    expect(text(change("underline", list("a")), list("b"))).toBe("#underline[\n- a]\n\n#list([b])");
+  });
+
+  it("DS2-53: two tracked changes in a row, each holding a list of the same kind: the second in function form", () => {
+    expect(text(change("underline", list("a")), change("underline", list("b")))).toBe(
+      "#underline[\n- a]\n\n#underline[#list([b])]",
+    );
+  });
+
+  it("DS2-53: a list, then a tracked change holding a paragraph and a list: text was written, so marker form", () => {
+    expect(text(list("a"), change("underline", p("P"), list("b")))).toBe(
+      "- a\n\n#underline[P\n\n- b]",
+    );
+  });
+
+  it("DS2-53, DS2-42: a list, then a tracked change holding a list of the other kind: marker form, a newline after the [", () => {
+    expect(text(list("a"), change("underline", enumList("b")))).toBe("- a\n\n#underline[\n+ b]");
+  });
+});
+
+describe("a list after a list across an inline call (DS2-53, DS2-50, markup.list-after-list)", () => {
+  it("DS2-53: a paragraph holding only an empty #strong[] between two lists: the second in function form", () => {
+    expect(text(list("a"), p(strong()), list("b"))).toBe("- a\n\n#strong[]\n\n#list([b])");
+  });
+
+  it("DS2-53: the call's body holds only a label: function form", () => {
+    expect(text(list("a"), p(strong(label("l"))), list("b"))).toBe(
+      "- a\n\n#strong[<l>]\n\n#list([b])",
+    );
+  });
+
+  it("DS2-53: the call's body holds only a block comment: function form", () => {
+    expect(text(list("a"), p(strong(image("x"))), list("b"))).toBe(
+      "- a\n\n#strong[/* [image: x] */]\n\n#list([b])",
+    );
+  });
+
+  it("DS2-53: the call's body holds text: marker form", () => {
+    expect(text(list("a"), p(strong("P")), list("b"))).toBe("- a\n\n#strong[P]\n\n- b");
+  });
+
+  // T4: DS2-53 — the inline calls are DS2-50's: every call the engine writes around inline content.
+  it.each<[string, Inline, string]>([
+    ["emph", emph(), "#emph[]"],
+    ["super", style("super"), "#super[]"],
+    ["link", link("https://x.test"), '#link("https://x.test")[]'],
+    ["text", { kind: "text-style", size: at(12, "fontSize"), body: [] }, "#text(size: 12pt)[]"],
+    [
+      "highlight",
+      { kind: "highlight", fill: at("#ffff00", "highlightColor"), body: [] },
+      '#highlight(fill: rgb("#ffff00"))[]',
+    ],
+  ])("DS2-53: an empty #%s call between two lists: function form", (_name, call, written) => {
+    expect(text(list("a"), p(call), list("b"))).toBe(`- a\n\n${written}\n\n#list([b])`);
+  });
+});
+
+describe("a bracket whose content is laid out by itself still counts (DS2-53, markup.edge-space)", () => {
+  it("DS2-53: a list first in a footnote right after a list of the same kind: marker form", () => {
+    expect(text(list("a"), p(fn(list("b"))))).toBe("- a\n\n#footnote[\n- b]");
+  });
+
+  it("DS2-53: a list first in a table cell right after a list of the same kind: marker form", () => {
+    const table: Block = { kind: "table", columns: at(1, "columns"), cells: [cell(list("b"))] };
+    expect(text(list("a"), table)).toBe("- a\n\n#table(\n  columns: 1,\n  [\n- b]\n)");
+  });
+});
+
+describe("an empty list writes nothing (DS2-54)", () => {
+  it("DS2-54: an empty list alone writes nothing", () => {
+    expect(text(list())).toBe("");
+    expect(text(enumList())).toBe("");
+  });
+
+  it("DS2-54: an empty list right after a list of the same kind writes nothing; R19 (3): the join stays", () => {
+    expect(text(list("a"), list())).toBe("- a\n\n");
+    expect(text(enumList("a"), enumList())).toBe("+ a\n\n");
+  });
+
+  it("DS2-54, DS2-34: a list, an empty list, a list of the same kind: the third in function form, the empty one leaving only the joins", () => {
+    expect(text(list("a"), list(), list("b"))).toBe("- a\n\n\n\n#list([b])");
+  });
+
+  it("DS2-54, DS2-42: an empty list first inside a bracket: no newline after the [", () => {
+    expect(text(change("underline", list()))).toBe("#underline[]");
+    expect(text(p("a", fn(list(), p("f"))))).toBe("a#footnote[\n\nf]");
+  });
+
+  it("DS2-54: an item whose child list is empty, in marker form: an item with no child", () => {
+    expect(text(list(item("a", list()), "b"))).toBe("- a\n- b");
+  });
+
+  it("DS2-54, DS2-43: an item whose child list is empty, in function form: an item with no child", () => {
+    expect(text(list("a"), list(item("b", list()), "c"))).toBe("- a\n\n#list([b], [c])");
+  });
+});
+
 // ─── A single space (DS2-50; DS2-35, DS2-46, DS2-48 as its cases) ───────
 
 describe("DS2-50 case 1: a single space at an edge is a string (markup.edge-space)", () => {

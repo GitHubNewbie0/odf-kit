@@ -456,8 +456,55 @@ describe("markup: two lists of the same kind (DS2-34)", () => {
     const r = row("markup.list-after-list");
     expect(r.writerWhen).toMatch(/same kind/);
     expect(r.writerWhen).toMatch(/same container/);
-    expect(r.writerWhen).toMatch(/white space, comments and labels/);
-    expect(r.choice).toBe("DS2-34");
+    expect(r.writerWhen).toMatch(/white space, comments, labels/);
+    expect(r.choice).toMatch(/^DS2-34\b/);
+  });
+});
+
+describe("markup: calls that add only a style, between two lists (DS2-53)", () => {
+  // T4: DS2-53 — DS2-34's condition passes over the brackets of calls that add only a style.
+  it("DS2-53: markup.list-after-list's writerWhen passes over the brackets of calls that add only a style, and names them", () => {
+    const r = row("markup.list-after-list");
+    expect(r.writerWhen).toBe(
+      "since the last item of a list of the same kind in the same container, the serializer has written nothing but white space, comments, labels and the brackets of calls that add only a style: a tracked change's underline or strike around blocks, and the inline calls strong, emph, underline, strike, super, sub, link, text and highlight",
+    );
+    expect(r.choice).toBe("DS2-34; DS2-53");
+  });
+
+  // T3: the body of each such call enters the content with only a style added,
+  // and a style ends a list's grouping only when it is for the list or for align.
+  it("DS2-53: markup.list-after-list's when names the calls and cites their lines", () => {
+    const r = row("markup.list-after-list");
+    for (const call of [
+      "underline",
+      "strike",
+      "strong",
+      "emph",
+      "link",
+      "sub",
+      "super",
+      "highlight",
+      "text(",
+    ])
+      expect([call, r.when.includes(call)]).toEqual([call, true]);
+    expect(r.when).toMatch(/only a style added/);
+    expect(cites(r, RULES, 114, 122)).toBe(true); // strong, emph
+    expect(cites(r, RULES, 220, 233)).toBe(true); // link
+    expect(cites(r, RULES, 534, 574)).toBe(true); // sub, super
+    expect(cites(r, RULES, 576, 589)).toBe(true); // underline
+    expect(cites(r, RULES, 606, 619)).toBe(true); // strike
+    expect(cites(r, RULES, 621, 639)).toBe(true); // highlight
+    expect(cites(r, TEXT_MOD, 923, 931)).toBe(true); // text(…)[…]
+    expect(cites(r, REALIZE, 266, 278)).toBe(true); // a styled element's child, into the same sink
+    expect(cites(r, REALIZE, 682, 684)).toBe(true); // a styled element's styles tested for interrupts
+    expect(cites(r, REALIZE, 815, 833)).toBe(true); // only an interrupting element ends a grouping
+    expect(cites(r, REALIZE, 1104, 1121)).toBe(true); // the list rule's interrupt: its own element or align
+    expect(r.effect).toMatch(/underline or strike/);
+  });
+
+  // T4: DS2-53 changes one row; DS2-54 needs none, since an empty list writes nothing.
+  it("DS2-53, DS2-54: the extraction still holds 54 rows", () => {
+    expect(data.rows.length).toBe(54);
   });
 });
 
@@ -471,15 +518,6 @@ describe("markup: labels in the grouping of a list (DS2-34)", () => {
     expect(cites(r, REALIZE, 1108)).toBe(true); // tags: false
     expect(cites(r, REALIZE, 956, 972)).toBe(true); // taken out
     expect(cites(r, REALIZE, 978, 980)).toBe(true); // visited after the list
-  });
-
-  // T4: DS2-34 — the writer's condition and its ruling do not change.
-  it("DS2-34: markup.list-after-list keeps its writerWhen and choice", () => {
-    const r = row("markup.list-after-list");
-    expect(r.writerWhen).toBe(
-      "since the last item of a list of the same kind in the same container, the serializer has written nothing but white space, comments and labels",
-    );
-    expect(r.choice).toBe("DS2-34");
   });
 });
 

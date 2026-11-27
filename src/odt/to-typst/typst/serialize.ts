@@ -11,7 +11,7 @@
  * It works in three steps. First every value is written by its writer, in
  * document order, so what is left out is known. Then, as the output is laid
  * down left to right, each choice that depends on what has been written is
- * made from it: DS2-34 (a list after a list), DS2-42 (a newline after [),
+ * made from it: DS2-34 and DS2-53 (a list after a list), DS2-42 (a newline after [),
  * R3 (a newline after a line comment) and DS2-50 (a single space). Last, each
  * stretch of markup text is escaped from right to left, so that its writer
  * sees the two characters that follow it (R7).
@@ -231,10 +231,14 @@ class Preparer {
   private list(list: List): PList {
     return {
       ordered: list.ordered,
-      items: list.items.map((item) => ({
-        inlines: this.inlines(item.inlines),
-        ...(item.children !== undefined ? { children: this.list(item.children) } : {}),
-      })),
+      items: list.items.map((item) => {
+        const inlines = this.inlines(item.inlines);
+        const children = item.children !== undefined ? this.list(item.children) : undefined;
+        // T4: DS2-54 — an empty child list writes nothing, so the item has no child.
+        return children !== undefined && children.items.length > 0
+          ? { inlines, children }
+          : { inlines };
+      }),
     };
   }
 
@@ -449,8 +453,11 @@ function decideSpaces(range: readonly PInline[]): void {
 
 // ─── Step 2: laying the output down ────────────────────────────────────
 
-/** What a written stretch counts as for DS2-34: white space, a comment, a label, or anything else. */
-type Kind = "space" | "comment" | "label" | "other";
+/**
+ * What a written stretch counts as for DS2-34 and DS2-53: white space, a
+ * comment, a label, a bracket of a call that adds only a style, or anything else.
+ */
+type Kind = "space" | "comment" | "label" | "style" | "other";
 
 type Token =
   | { readonly lit: string }
@@ -479,7 +486,10 @@ class Emitter {
   private justOpened = false;
   /** A line comment was written; a newline is due before anything else (R3). */
   private newlineDue = false;
-  /** The kind of the last list written, and whether only white space, comments and labels followed it (DS2-34). */
+  /**
+   * The kind of the last list written, and whether only white space, comments,
+   * labels and the brackets of calls that add only a style followed it (DS2-34, DS2-53).
+   */
   private lastList: "list" | "enum" | undefined;
   private onlyTrivia = false;
 
@@ -568,19 +578,23 @@ class Emitter {
         this.blocks(block.blocks);
         return;
       case "change":
-        this.lit(block.open, "other", { opensBlock: true });
+        // T4: DS2-53 — underline or strike adds only a style, so its brackets are passed over.
+        this.lit(block.open, "style", { opensBlock: true });
         this.blocks(block.blocks);
-        this.lit("]", "other", { expression: true });
+        this.lit("]", "style", { expression: true });
         return;
     }
   }
 
   /**
    * A list in marker form, or in function form when, since the last item of a
-   * list of the same kind, only white space, comments and labels have been
-   * written (T4: DS2-34, R19 (1)).
+   * list of the same kind, only white space, comments, labels and the brackets
+   * of calls that add only a style have been written (T4: DS2-34, DS2-53,
+   * R19 (1)). A list with no items writes nothing and is not a list for the
+   * next one (T4: DS2-54).
    */
   private list(list: PList, depth: number): void {
+    if (list.items.length === 0) return;
     const kind = list.ordered ? "enum" : "list";
     const functionForm = this.onlyTrivia && this.lastList === kind;
     if (functionForm) {
@@ -599,7 +613,7 @@ class Emitter {
       this.lit(")", "other", { expression: true });
     } else {
       // T4: DS2-42 — first inside a content block's [: a newline right after the [.
-      if (this.justOpened && list.items.length > 0) this.lit("\n", "space");
+      if (this.justOpened) this.lit("\n", "space");
       const marker = `${"  ".repeat(depth)}${list.ordered ? "+" : "-"} `;
       list.items.forEach((item, i) => {
         if (i > 0) this.lit("\n", "space");
@@ -611,10 +625,8 @@ class Emitter {
         }
       });
     }
-    if (list.items.length > 0) {
-      this.lastList = kind;
-      this.onlyTrivia = true;
-    }
+    this.lastList = kind;
+    this.onlyTrivia = true;
   }
 
   /** The inline content of a paragraph, a heading body or a list item's text. */
@@ -645,9 +657,10 @@ class Emitter {
           break;
         }
         case "call":
-          this.lit(x.open, "other", { opensBlock: true });
+          // T4: DS2-50, DS2-53 — a call around inline content adds only a style.
+          this.lit(x.open, "style", { opensBlock: true });
           this.inlines(x.body);
-          this.lit("]", "other", { expression: true });
+          this.lit("]", "style", { expression: true });
           break;
         case "label":
           this.lit(x.text, "label", { expression: !x.literal });

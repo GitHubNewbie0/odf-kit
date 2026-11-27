@@ -4,7 +4,7 @@
     "file": "typst-syntax.json",
     "extractor": {
       "name": "tools/extract-typst-syntax.mjs",
-      "version": "1.5.0"
+      "version": "1.6.0"
     },
     "authority": {
       "format": "Typst",
@@ -2785,10 +2785,10 @@
       "id": "markup.list-after-list",
       "context": "markup-text",
       "chars": [],
-      "when": "list items of one kind are joined into one list by the grouping rule for lists and enums: an item of the list's kind starts or continues the group, a space or a paragraph break may stand inside it, and any other element ends it; a style for the list's own element or for align also ends it (typst-realize lib.rs:1095-1099, 1104-1121, 130-149); a comment is trivia, not an element (kind.rs:369-378); a label is not an element in the content (typst-eval markup.rs:52-72), and the tags realization puts around a labelled element (lib.rs:413-432) are pushed into the sink before any grouping rule sees them (249-252, 282) and are not members of a list's grouping (117-120, 1108): it takes them out and visits them after the list (956-972, 978-980)",
-      "writerWhen": "since the last item of a list of the same kind in the same container, the serializer has written nothing but white space, comments and labels",
-      "choice": "DS2-34",
-      "effect": "the second list's items join the first list's: Typst makes one list where the document has two",
+      "when": "list items of one kind are joined into one list by the grouping rule for lists and enums: an item of the list's kind starts or continues the group, a space or a paragraph break may stand inside it, and any other element ends it; a style for the list's own element or for align also ends it (typst-realize lib.rs:1095-1099, 1104-1121, 130-149); a comment is trivia, not an element (kind.rs:369-378); a label is not an element in the content (typst-eval markup.rs:52-72), and the tags realization puts around a labelled element (lib.rs:413-432) are pushed into the sink before any grouping rule sees them (249-252, 282) and are not members of a list's grouping (117-120, 1108): it takes them out and visits them after the list (956-972, 978-980); the body of underline and strike, which the writer puts around blocks for a tracked change, and of the calls it writes around inline content, strong, emph, sub, super and highlight, enters the content with only a style added, and a link's body with a style and a marker whose own rule gives the body (typst-layout rules.rs:114-122, 220-233, 534-574, 576-589, 606-619, 621-639), text(…)[…] gives its body with styles and no element of its own (typst-library text/mod.rs:923-931), and realization walks a styled element's child into the same sink (typst-realize lib.rs:266-278); a styled element's styles end a grouping only when the rule's interrupt names the element they are for (682-684, 815-833), and the list rule's names only the list's own element and align (1104-1121), so such a call's brackets put no element between two lists",
+      "writerWhen": "since the last item of a list of the same kind in the same container, the serializer has written nothing but white space, comments, labels and the brackets of calls that add only a style: a tracked change's underline or strike around blocks, and the inline calls strong, emph, underline, strike, super, sub, link, text and highlight",
+      "choice": "DS2-34; DS2-53",
+      "effect": "the second list's items join the first list's, and so do those of a list inside a tracked change's underline or strike next to a list of the same kind: Typst makes one list where the document has two",
       "writer": "other-form",
       "source": [
         {
@@ -2856,6 +2856,66 @@
           "file": "crates/typst-realize/src/lib.rs",
           "lines": "978-980",
           "sha256": "13c8e802736e13b2211d037f27b4750ef1783cded36f809441557714e815dfd0"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "114-122",
+          "sha256": "d9b751e0b7d20f599a84e132dcc78acde59ddc7016338e081d222f730bcbc8ed"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "220-233",
+          "sha256": "bb0348366e5098421eb3135322ded606a969786b148a8f1aa3e3f6bbf30977ce"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "534-574",
+          "sha256": "fe4ce0d824e36bbc25c2fe23a3ec3d275a3679ea967663499a9558faa738b31e"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "576-589",
+          "sha256": "b16c1f77adf54e8bb41b12a87573114783bf1ddf82702647be9676f1cb97c609"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "606-619",
+          "sha256": "62cdb5cb552dd887dae3ca83b0e3762e481f97645ab24aeadec662e793fde557"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "621-639",
+          "sha256": "8033c8cea8d654a43dd832b4b945e904392851de21eb03f01b1fcdaa89d83871"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/text/mod.rs",
+          "lines": "923-931",
+          "sha256": "6b020b32c700e1d9f2e51781f4cadacf2a379cf2139b2e321a6188460ac3592a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "266-278",
+          "sha256": "64906c1358b72526f509007ec4a29ab7d2a5fef367fe74a0a759bbb5ee3ef148"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "682-684",
+          "sha256": "17ad90379dcdb5e4f0cb8ded2dcdfa1b1f345f8b09237ce2548a2cb16c32f09c"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "815-833",
+          "sha256": "1cb1b1b43d412fd280d37d1bfd12f7336e5e59f9ce9d74377313c87d385464c0"
         }
       ],
       "kind": "T3"

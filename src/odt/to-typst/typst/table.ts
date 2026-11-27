@@ -343,7 +343,7 @@ export const ENGINE_RULES = {
     chars: [],
     writer: "other-form",
     condition:
-      "since the last item of a list of the same kind in the same container, the serializer has written nothing but white space, comments and labels",
+      "since the last item of a list of the same kind in the same container, the serializer has written nothing but white space, comments, labels and the brackets of calls that add only a style: a tracked change's underline or strike around blocks, and the inline calls strong, emph, underline, strike, super, sub, link, text and highlight",
   },
   "markup.list-item-end": {
     context: "markup-text",
