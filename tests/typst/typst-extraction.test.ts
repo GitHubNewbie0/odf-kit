@@ -97,6 +97,13 @@ const CHAR_METHODS = "library/core/src/char/methods.rs";
 const CONVERT_NUM = "library/core/src/convert/num.rs";
 const NONZERO = "library/core/src/num/nonzero.rs";
 const NICHE = "library/core/src/num/niche_types.rs";
+const RULES = "crates/typst-layout/src/rules.rs";
+const TEXT_MOD = LIB + "text/mod.rs";
+const SPACING = LIB + "layout/spacing.rs";
+const LAYOUT_GRID = "crates/typst-layout/src/grid/mod.rs";
+const FLOW = "crates/typst-layout/src/flow/mod.rs";
+const COMPOSE = "crates/typst-layout/src/flow/compose.rs";
+const INLINE = "crates/typst-layout/src/inline/mod.rs";
 
 /** The Typst root unless the file is one of Rust's (under library/). */
 const rootOf = (file: string): string => (file.startsWith("library/") ? RUST : TYPST);
@@ -146,6 +153,11 @@ describe("the file and its header (DS2-2, DS2-28; FA-1: an implementation row is
 
   it("holds rows", () => {
     expect(data.rows.length).toBeGreaterThan(0);
+  });
+
+  // T4: DS2-50 — one row added for two single spaces that meet: 53 + 1.
+  it("DS2-50: holds 54 rows", () => {
+    expect(data.rows.length).toBe(54);
   });
 });
 
@@ -600,14 +612,73 @@ describe("markup: a single space at an edge (DS2-35, DS2-45)", () => {
     expect(cites(r, SPACES, 78, 100)).toBe(true);
   });
 
-  // T4: DS2-45, DS2-46 — the writer's edge differs from the source's, so the row
-  // carries it (R12); DS2-46 adds a line break to DS2-45's condition.
-  it("DS2-46: markup.edge-space has writerWhen DS2-45's condition with a line break, choice DS2-35; DS2-45; DS2-46", () => {
+  // T4: DS2-50 — the writer's condition is cases 1 to 3 of DS2-50 with its
+  // "nothing between" clause; it differs from the source's, so the row carries
+  // it (R12). DS2-35, DS2-45, DS2-46 and DS2-48 are cases of it.
+  it("DS2-50: markup.edge-space has writerWhen cases 1 to 3 of DS2-50, choice DS2-35; DS2-45; DS2-46; DS2-48; DS2-50", () => {
     const r = row("markup.edge-space");
     expect(r.writerWhen).toBe(
-      "a single space with nothing but comments and labels between it and the start or the end of a paragraph, a heading body or a list item body, or a line break",
+      "a single space from document text that has, on either side of it, with nothing between but comments, labels, the brackets of inline calls and nodes that write nothing: the start or the end of a paragraph, a heading body, a list item's text, a table cell's content or a footnote's content; a line break; or, when the space comes before it, a footnote call",
     );
-    expect(r.choice).toBe("DS2-35; DS2-45; DS2-46");
+    expect(r.choice).toBe("DS2-35; DS2-45; DS2-46; DS2-48; DS2-50");
+  });
+
+  // T4: DS2-50 — the body of each inline call enters the paragraph with only
+  // styles added, so a call's bracket is not an edge.
+  it("DS2-50: markup.edge-space's when says an inline call's body enters the content with only a style, citing each call's rule", () => {
+    const r = row("markup.edge-space");
+    expect(r.when).toMatch(/only a style/);
+    expect(cites(r, RULES, 114, 122)).toBe(true); // strong, emph
+    expect(cites(r, RULES, 220, 233)).toBe(true); // link
+    expect(cites(r, RULES, 534, 574)).toBe(true); // sub, super
+    expect(cites(r, RULES, 576, 589)).toBe(true); // underline
+    expect(cites(r, RULES, 606, 619)).toBe(true); // strike
+    expect(cites(r, RULES, 621, 639)).toBe(true); // highlight
+    expect(cites(r, TEXT_MOD, 923, 931)).toBe(true); // text(…)[…] is its body, styled
+    expect(cites(r, REALIZE, 266, 278)).toBe(true); // a styled child is walked into the same sink
+    expect(cites(r, REALIZE, 1191, 1194)).toBe(true); // one collapsing pass per paragraph
+  });
+
+  // T4: DS2-50 — case 1's wider edges: a table cell's content, a footnote's
+  // content, the bodies of align and par, and the function forms.
+  it("DS2-50: markup.edge-space's when names a table cell, a footnote, align, par and the function forms", () => {
+    const r = row("markup.edge-space");
+    for (const part of [/table cell/, /footnote's/, /align/, /par\(/, /function form/])
+      expect(r.when).toMatch(part);
+    expect(cites(r, LAYOUT_GRID, 55)).toBe(true); // a cell is laid out as a fragment
+    expect(cites(r, FLOW, 145, 154)).toBe(true); // a fragment is realized by itself
+    expect(cites(r, RULES, 392, 402)).toBe(true); // the footnote entry
+    expect(cites(r, COMPOSE, 604, 616)).toBe(true); // the entry laid out as a fragment
+    expect(cites(r, RULES, 671, 672)).toBe(true); // align's body gets an alignment style
+    expect(cites(r, REALIZE, 1071)).toBe(true); // which interrupts the paragraph
+    expect(cites(r, INLINE, 99, 106)).toBe(true); // par's body realized as a paragraph
+    expect(cites(r, REALIZE, 806, 809)).toBe(true); // and collapsed
+    expect(cites(r, PARSER, 777, 785)).toBe(true); // a content block keeps its edge trivia
+  });
+
+  // T4: DS2-48 — the end of a list item's text is an edge whether or not a child list follows.
+  it("DS2-48: markup.edge-space's when names the end of an item's text before a child list, in both forms", () => {
+    const r = row("markup.edge-space");
+    expect(r.when).toMatch(/child list/);
+    expect(r.when).toMatch(/marker form/);
+    expect(r.when).toMatch(/function form/);
+    expect(cites(r, PARSER, 181, 188)).toBe(true); // the item's body goes on past the newline
+    expect(cites(r, PARSER, 1573, 1591)).toBe(true); // the column test
+    expect(cites(r, PARSER, 1854, 1886)).toBe(true);
+    expect(cites(r, PARSER, 119, 121)).toBe(true); // an item starts at a line start
+    expect(cites(r, REALIZE, 1046, 1073)).toBe(true); // the paragraph grouping and what interrupts it
+    expect(cites(r, REALIZE, 905, 909)).toBe(true); // trailing non-triggers are trimmed
+  });
+
+  // T4: DS2-50 — case 3: a footnote call is weak spacing, then the number.
+  it("DS2-50: markup.edge-space's effect: the weak spacing before a footnote's number removes a space before the call", () => {
+    const r = row("markup.edge-space");
+    expect(r.when).toMatch(/footnote call/);
+    expect(r.effect).toMatch(/weak spacing/);
+    expect(r.effect).toMatch(/fractional spacing/);
+    expect(cites(r, RULES, 385, 390)).toBe(true); // the footnote call's rule
+    expect(cites(r, SPACING, 68, 73)).toBe(true); // zero-width weak spacing
+    expect(cites(r, SPACES, 81, 86)).toBe(true); // weak or fractional spacing is destructive
   });
 
   // T4: DS2-46 — a line break is a backslash before white space, and it evaluates to the line-break element.
@@ -636,6 +707,76 @@ describe("markup: a single space at an edge (DS2-35, DS2-45)", () => {
     expect(row("markup.other").when).toMatch(
       /a single space not at an edge of row markup\.edge-space/,
     );
+  });
+});
+
+describe("markup: two single spaces that meet (DS2-50)", () => {
+  // T4: DS2-50 case 4 — a row of its own, not markup.space-run.
+  it("DS2-50: markup.space-after-space is a markup-text row for a space, written in other form", () => {
+    const r = row("markup.space-after-space");
+    expect(r.context).toBe("markup-text");
+    expect(r.chars).toEqual([" "]);
+    expect(r.writer).toBe("other-form");
+  });
+
+  // T4: DS2-50 — a space element is kept only right after a supportive element.
+  it("DS2-50: markup.space-after-space: a second space element right after a kept one is dropped, the first one's styles kept", () => {
+    const r = row("markup.space-after-space");
+    expect(r.when).toMatch(/kept/);
+    expect(r.effect).toMatch(/dropped/);
+    expect(r.effect).toMatch(/styles of the first/);
+    expect(cites(r, SPACES, 19, 20)).toBe(true); // adjacent spaces collapse as one
+    expect(cites(r, SPACES, 23, 75)).toBe(true); // collapse_spaces
+    expect(cites(r, SPACES, 52, 58)).toBe(true); // kept only after a supportive element
+  });
+
+  // T4: DS2-50 — what may stand between the two: tags, a style boundary, a comment, a label.
+  it("DS2-50: markup.space-after-space's when names tags, a style boundary, a comment and a label", () => {
+    const r = row("markup.space-after-space");
+    for (const part of [/tag/, /style boundary/, /comment/, /label/]) expect(r.when).toMatch(part);
+    expect(cites(r, SPACES, 79, 80)).toBe(true); // a tag is invisible
+    expect(cites(r, REALIZE, 275, 278)).toBe(true); // a style boundary leaves no element
+    expect(cites(r, AST, 456)).toBe(true); // a comment casts to nothing
+    expect(cites(r, KIND, 369, 378)).toBe(true);
+    expect(cites(r, EVAL_MARKUP, 52, 72)).toBe(true); // a label is not put into the content
+  });
+
+  // T4: DS2-50 case 4 — the writer's condition, with the "nothing between" clause.
+  it("DS2-50: markup.space-after-space has writerWhen case 4 of DS2-50, choice DS2-50", () => {
+    const r = row("markup.space-after-space");
+    expect(r.writerWhen).toBe(
+      "a single space from document text that has on its left, with nothing between but comments, labels, the brackets of inline calls and nodes that write nothing, another single space that was written plain",
+    );
+    expect(r.choice).toBe("DS2-50");
+  });
+
+  // T4: DS2-17, DS2-50 — this row is not markup.space-run, which is one white-space token.
+  it("DS2-17: markup.space-run is still two or more spaces in a row, one white-space token", () => {
+    const r = row("markup.space-run");
+    expect(r.when).toBe("two or more in a row (lexer.rs:134-148)");
+    expect(r.effect).toBe("read as one white-space token");
+  });
+
+  // T4: DS2-50 — markup.other names a single space neither row covers.
+  it("DS2-50: markup.other names a single space not covered by markup.edge-space or markup.space-after-space", () => {
+    const r = row("markup.other");
+    expect(r.when).toMatch(/markup\.edge-space/);
+    expect(r.when).toMatch(/markup\.space-after-space/);
+    expect(r.chars).toContain(" ");
+    expect(r.writer).toBe("as-is");
+  });
+
+  // T4: DS2-50 — the text-stop table's U+0020 is covered by every row about a space.
+  it("DS2-50: the text-stop table lists markup.space-after-space among the rows for U+0020", () => {
+    const covered = (
+      data as unknown as { _generated: { textStopTable: { coveredBy: Record<string, string[]> } } }
+    )._generated.textStopTable.coveredBy[" "];
+    expect(covered).toEqual([
+      "markup.space-run",
+      "markup.edge-space",
+      "markup.space-after-space",
+      "markup.other",
+    ]);
   });
 });
 

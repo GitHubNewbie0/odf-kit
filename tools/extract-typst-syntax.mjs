@@ -45,7 +45,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T4: bump on any change that alters the generated output.
-const EXTRACTOR_VERSION = "1.3.0";
+const EXTRACTOR_VERSION = "1.4.0";
 const EXTRACTOR_NAME = "tools/extract-typst-syntax.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -150,6 +150,13 @@ const ENUM = "crates/typst-library/src/model/enum.rs";
 const PAR = "crates/typst-library/src/model/par.rs";
 const TAG = "crates/typst-library/src/introspection/tag.rs";
 const SPACE_ELEM = "crates/typst-library/src/text/space.rs";
+const TEXT_MOD = "crates/typst-library/src/text/mod.rs";
+const SPACING = "crates/typst-library/src/layout/spacing.rs";
+const RULES = "crates/typst-layout/src/rules.rs";
+const LAYOUT_GRID = "crates/typst-layout/src/grid/mod.rs";
+const FLOW = "crates/typst-layout/src/flow/mod.rs";
+const COMPOSE = "crates/typst-layout/src/flow/compose.rs";
+const INLINE = "crates/typst-layout/src/inline/mod.rs";
 const RELEASE = ".github/workflows/release.yml";
 
 // Under spec/rust/1.95.0/.
@@ -818,12 +825,12 @@ const ROWS = [
     id: "markup.edge-space",
     context: "markup-text",
     chars: [" "],
-    when: "a single markup space at the start or the end of a paragraph, a heading body or a list item body, or right before or right after a line break, with nothing between it and that edge or that line break that puts an element other than a tag into the content: a space is a white-space token (lexer.rs:100), and one right before or right after a blank line is inside the paragraph-break token (133-148); at either edge of a heading body or an item body, spaces and comments are trivia outside the body, which starts at the first token after the marker's trivia and ends before the trivia that precede the next token (parser.rs:40-47, 171-188, 1721-1729, 1785-1790); a comment leaves nothing in the content, since it casts to no expression (ast.rs:233-245, 378-383, 456; kind.rs:369-378); a label is not put into the content: it marks the last element before it in the same body that is not a space, a paragraph break or a tag (typst-eval markup.rs:52-72; space.rs:25; par.rs:738; tag.rs:91); a line break is a \\ followed by white space or by the end of the input (lexer.rs:542-543), which is cast to a line-break expression (ast.rs:390) and evaluates to the line-break element (typst-eval markup.rs:105-111)",
+    when: "a single markup space at the start or the end of a paragraph, a heading body, a list item's text, a table cell's content or a footnote's content, right before or right after a line break, or right before a footnote call, with nothing between it and that edge, that line break or that call that puts an element other than a tag into the content: a space is a white-space token (lexer.rs:100), and one right before or right after a blank line is inside the paragraph-break token (133-148); at either edge of a heading body or an item body in marker form, spaces and comments are trivia outside the body, which starts at the first token after the marker's trivia and ends before the trivia that precede the next token (parser.rs:40-47, 171-188, 1721-1729, 1785-1790), while in the function form of a heading or an item the body is a content block, which keeps its edge trivia inside its markup (parser.rs:777-785); at the end of an item's text when a child list follows, in marker form the space, the newline and the indent before the child's marker are one white-space token (lexer.rs:133-148), and it is inside the item's body, since a newline ends the body only when the next token's column is at or to the left of the column of the item's marker (parser.rs:181-188, 1573-1591, 1854-1886), and in function form the child's marker follows the newline at a line start (parser.rs:50-61, 119-121); a comment leaves nothing in the content, since it casts to no expression (ast.rs:233-245, 378-383, 456; kind.rs:369-378); a label is not put into the content: it marks the last element before it in the same body that is not a space, a paragraph break or a tag (typst-eval markup.rs:52-72; space.rs:25; par.rs:738; tag.rs:91); the body of strong, emph, link, sub, super, underline, strike and highlight enters the content with only a style added (typst-layout rules.rs:114-122, 220-233, 534-574, 576-589, 606-619, 621-639), text(…)[…] gives its body with styles and no element of its own (typst-library text/mod.rs:923-931), and realization walks a styled element's child, and a show rule's output between its tags, into the same sink (typst-realize lib.rs:266-278, 413-432), so a call's brackets put no element between a space and what lies beyond them; a table cell's content is laid out as a fragment of its own (typst-layout grid/mod.rs:55), and so is a footnote's entry (flow/compose.rs:604-616), which is spacing, the footnote's number, weak spacing and then the footnote's content (rules.rs:392-402), each fragment realized by itself (flow/mod.rs:145-154); the body of align(…)[…] carries an alignment style (rules.rs:671-672), which interrupts the paragraph around it (typst-realize lib.rs:1071), and the body of par(…)[…] is realized as a paragraph of its own (typst-layout inline/mod.rs:99-106); a line break is a \\ followed by white space or by the end of the input (lexer.rs:542-543), which is cast to a line-break expression (ast.rs:390) and evaluates to the line-break element (typst-eval markup.rs:105-111); a footnote call's rule gives zero-width weak spacing and then the number (typst-layout rules.rs:385-390; typst-library spacing.rs:68-73)",
     writerWhen:
-      "a single space with nothing but comments and labels between it and the start or the end of a paragraph, a heading body or a list item body, or a line break",
-    choice: "DS2-35; DS2-45; DS2-46",
+      "a single space from document text that has, on either side of it, with nothing between but comments, labels, the brackets of inline calls and nodes that write nothing: the start or the end of a paragraph, a heading body, a list item's text, a table cell's content or a footnote's content; a line break; or, when the space comes before it, a footnote call",
+    choice: "DS2-35; DS2-45; DS2-46; DS2-48; DS2-50",
     effect:
-      "a markup space becomes a space element and a string a text element (typst-eval markup.rs:73, 89-103; value.rs:199), and a heading's or an item's body is evaluated as markup of its own (markup.rs:210-226); outside a paragraph a space element is dropped (typst-realize lib.rs:764-767); space collapsing, run on a paragraph (1191-1194) or on a fragment that holds only inline content (790-799), drops a space element at the start and at the end of its range and ignores tags, among them those realization puts around a labelled element (spaces.rs:23-75, 78-100; lib.rs:413-432); a line break is destructive there: a space element kept right before it is removed (spaces.rs:44-50, 87-94), and one right after it is not kept (52-58), so it discards a space element right before it and right after it; a text element is supportive and is kept (95-98); so a markup space at the edge or next to a line break leaves no space in the content, and a string holding the space stays in it",
+      "a markup space becomes a space element and a string a text element (typst-eval markup.rs:73, 89-103; value.rs:199), and a heading's or an item's body is evaluated as markup of its own (markup.rs:210-226); outside a paragraph a space element is dropped (typst-realize lib.rs:764-767); the paragraph grouping takes text, spacing, a line break, a smart quote, an inline element or a box as its trigger and a space inside it, and any other element, a list item among them, interrupts it (1046-1073), and finishing a grouping trims the trailing elements that are not triggers (905-909); space collapsing, run once over a paragraph (1191-1194), over a fragment that holds only inline content (790-799) or at the end of a paragraph's own realization (806-809), drops a space element at the start and at the end of its range and ignores tags, among them those realization puts around a labelled element (spaces.rs:23-75, 78-100; lib.rs:413-432); a line break is destructive there: a space element kept right before it is removed (spaces.rs:44-50, 87-94), and one right after it is not kept (52-58), so it discards a space element right before it and right after it; weak spacing, among it the zero-width spacing before a footnote's number, is destructive by the same lines (81-86), so a space element right before a footnote call is removed, while the number after the call is supportive and keeps a space after it; fractional spacing is destructive by the same lines, and the writer writes none; a text element is supportive and is kept (95-98); so a markup space at such an edge, next to a line break or right before a footnote call is not laid out, and a string holding the space is",
     writer: "other-form",
     source: [
       src(LEXER, "100"),
@@ -857,18 +864,81 @@ const ROWS = [
       src(REALIZE, "1191-1194"),
       src(SPACES, "23-75"),
       src(SPACES, "78-100"),
+      // T4: DS2-48, DS2-50 — the wider edges, the inline calls and the footnote call.
+      src(PARSER, "777-785"),
+      src(PARSER, "1573-1591"),
+      src(PARSER, "1854-1886"),
+      src(PARSER, "50-61"),
+      src(PARSER, "119-121"),
+      src(RULES, "114-122"),
+      src(RULES, "220-233"),
+      src(RULES, "534-574"),
+      src(RULES, "576-589"),
+      src(RULES, "606-619"),
+      src(RULES, "621-639"),
+      src(TEXT_MOD, "923-931"),
+      src(REALIZE, "266-278"),
+      src(LAYOUT_GRID, "55"),
+      src(COMPOSE, "604-616"),
+      src(RULES, "392-402"),
+      src(FLOW, "145-154"),
+      src(RULES, "671-672"),
+      src(REALIZE, "1046-1073"),
+      src(INLINE, "99-106"),
+      src(REALIZE, "806-809"),
+      src(REALIZE, "905-909"),
+      src(RULES, "385-390"),
+      src(SPACING, "68-73"),
+      src(SPACES, "81-86"),
     ],
-    basis: "DS2-35; DS2-45; DS2-46",
+    basis: "DS2-35; DS2-45; DS2-46; DS2-48; DS2-50",
+  },
+  {
+    // T4: DS2-50 case 4. Not markup.space-run: that row is two or more spaces
+    // in a row, one white-space token; this one is two single spaces with only
+    // a bracket, a label or a comment between them.
+    id: "markup.space-after-space",
+    context: "markup-text",
+    chars: [" "],
+    when: "a single markup space that becomes a space element right after another space element that space collapsing has kept, with nothing between the two but tags, which are invisible there (typst-realize spaces.rs:79-80), or what leaves no element: a style boundary, since realization walks a styled element's child into the same sink with the styles on it (typst-realize lib.rs:275-278), the brackets of a call whose rule gives its body with only a style added (typst-layout rules.rs:114-122, 220-233, 534-574, 576-589, 606-619, 621-639; typst-library text/mod.rs:923-931), whose output is walked into the same sink (typst-realize lib.rs:413-432), a comment, which casts to no expression (ast.rs:456; kind.rs:369-378), and a label, which is not put into the content (typst-eval markup.rs:52-72); two spaces written next to each other with nothing between are one white-space token instead (row markup.space-run)",
+    writerWhen:
+      "a single space from document text that has on its left, with nothing between but comments, labels, the brackets of inline calls and nodes that write nothing, another single space that was written plain",
+    choice: "DS2-50",
+    effect:
+      "space collapsing keeps a space element only right after a supportive element (spaces.rs:52-58, 95-98), so the second of two space elements with only invisible elements between them is dropped, and the one kept has the styles of the first (19-20, 23-75); a string holding the space is a text element (typst-eval markup.rs:73; value.rs:199), which is supportive, so both spaces stay when either is a string",
+    writer: "other-form",
+    source: [
+      src(SPACES, "19-20"),
+      src(SPACES, "23-75"),
+      src(SPACES, "52-58"),
+      src(SPACES, "79-80"),
+      src(SPACES, "95-98"),
+      src(REALIZE, "275-278"),
+      src(REALIZE, "413-432"),
+      src(RULES, "114-122"),
+      src(RULES, "220-233"),
+      src(RULES, "534-574"),
+      src(RULES, "576-589"),
+      src(RULES, "606-619"),
+      src(RULES, "621-639"),
+      src(TEXT_MOD, "923-931"),
+      src(AST, "456"),
+      src(KIND, "369-378"),
+      src(EVAL_MARKUP, "52-72"),
+      src(EVAL_MARKUP, "73"),
+      src(VALUE, "199"),
+    ],
+    basis: "DS2-50",
   },
   {
     id: "markup.other",
     context: "markup-text",
     chars: [":", ">", "h", " "],
-    when: "a : outside a term item, which the writer never opens (parser.rs:126-130, 201-212); a > (lexer.rs:520); an h not followed by ttp:// or ttps:// (490-491), which row markup.slash keeps from forming; a single space not at an edge of row markup.edge-space; and every other character",
+    when: "a : outside a term item, which the writer never opens (parser.rs:126-130, 201-212); a > (lexer.rs:520); an h not followed by ttp:// or ttps:// (490-491), which row markup.slash keeps from forming; a single space not at an edge of row markup.edge-space and not after a space as row markup.space-after-space says; and every other character",
     effect: "text",
     writer: "as-is",
     source: [src(LEXER, "490-491"), src(LEXER, "510"), src(LEXER, "520"), src(PARSER, "126-130"), src(PARSER, "201-212")],
-    basis: "DS2-35",
+    basis: "DS2-35; DS2-50",
   },
   {
     id: "markup.list-after-list",

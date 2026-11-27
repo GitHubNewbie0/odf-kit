@@ -4,7 +4,7 @@
     "file": "typst-syntax.json",
     "extractor": {
       "name": "tools/extract-typst-syntax.mjs",
-      "version": "1.3.0"
+      "version": "1.4.0"
     },
     "authority": {
       "format": "Typst",
@@ -89,8 +89,33 @@
       },
       {
         "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-layout/src/flow/compose.rs",
+        "sha256": "caa1f70a1d966a66bb71d1ca4f4c9b73cd5cce105aa9fa58557a768902d4d33c"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-layout/src/flow/mod.rs",
+        "sha256": "0bfbbf95bf5754970aa52da8e4742346d161fec4c4e2d02a28d7f07a2504d246"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-layout/src/grid/mod.rs",
+        "sha256": "9b13a0603b32f49699a63d7d47fbc89a2c7899e742021ce1ba7ffad7e5055061"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-layout/src/inline/mod.rs",
+        "sha256": "29d34c3cf492136b22f8e5508e8c7d831944281ed235ce0fd0f9a2a35c3e0da4"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-layout/src/lists.rs",
         "sha256": "f78f840dfc4d21744235cd3ace88a792e8fd1b241e55d670b9f350255cf2b546"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-layout/src/rules.rs",
+        "sha256": "d420a3cfc4268dea1d67ae8f86f12876bd7e4f98043b76d747a51e1e4960b206"
       },
       {
         "root": "spec/typst/v0.15.1/",
@@ -174,6 +199,11 @@
       },
       {
         "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-library/src/layout/spacing.rs",
+        "sha256": "93683334909a21b5df23de1eaa1b27566ad3b27b542eabcb675b48428a14ea65"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-library/src/lib.rs",
         "sha256": "97177c649f2c30fd38757926247218ac27e48eb52e7c454aa5bd6984893e88bb"
       },
@@ -206,6 +236,11 @@
         "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-library/src/model/table.rs",
         "sha256": "73bbf4bb52109c941ba33b9addf46707ea06d2b3caddbd665314fbdfe0910533"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-library/src/text/mod.rs",
+        "sha256": "130c6266d2d013f9cdcdf31f0a414de8d7f0c721d0ece8729dd122524c0d41f4"
       },
       {
         "root": "spec/typst/v0.15.1/",
@@ -355,6 +390,7 @@
         " ": [
           "markup.space-run",
           "markup.edge-space",
+          "markup.space-after-space",
           "markup.other"
         ],
         "\t": [
@@ -434,7 +470,7 @@
       }
     },
     "counts": {
-      "rows": 53,
+      "rows": 54,
       "perContext": {
         "string": 4,
         "bare-length": 8,
@@ -443,7 +479,7 @@
         "label": 2,
         "block-comment": 1,
         "line-comment": 1,
-        "markup-text": 25,
+        "markup-text": 26,
         "heading-marker": 3,
         "identifier": 2
       }
@@ -2211,10 +2247,10 @@
       "chars": [
         " "
       ],
-      "when": "a single markup space at the start or the end of a paragraph, a heading body or a list item body, or right before or right after a line break, with nothing between it and that edge or that line break that puts an element other than a tag into the content: a space is a white-space token (lexer.rs:100), and one right before or right after a blank line is inside the paragraph-break token (133-148); at either edge of a heading body or an item body, spaces and comments are trivia outside the body, which starts at the first token after the marker's trivia and ends before the trivia that precede the next token (parser.rs:40-47, 171-188, 1721-1729, 1785-1790); a comment leaves nothing in the content, since it casts to no expression (ast.rs:233-245, 378-383, 456; kind.rs:369-378); a label is not put into the content: it marks the last element before it in the same body that is not a space, a paragraph break or a tag (typst-eval markup.rs:52-72; space.rs:25; par.rs:738; tag.rs:91); a line break is a \\ followed by white space or by the end of the input (lexer.rs:542-543), which is cast to a line-break expression (ast.rs:390) and evaluates to the line-break element (typst-eval markup.rs:105-111)",
-      "writerWhen": "a single space with nothing but comments and labels between it and the start or the end of a paragraph, a heading body or a list item body, or a line break",
-      "choice": "DS2-35; DS2-45; DS2-46",
-      "effect": "a markup space becomes a space element and a string a text element (typst-eval markup.rs:73, 89-103; value.rs:199), and a heading's or an item's body is evaluated as markup of its own (markup.rs:210-226); outside a paragraph a space element is dropped (typst-realize lib.rs:764-767); space collapsing, run on a paragraph (1191-1194) or on a fragment that holds only inline content (790-799), drops a space element at the start and at the end of its range and ignores tags, among them those realization puts around a labelled element (spaces.rs:23-75, 78-100; lib.rs:413-432); a line break is destructive there: a space element kept right before it is removed (spaces.rs:44-50, 87-94), and one right after it is not kept (52-58), so it discards a space element right before it and right after it; a text element is supportive and is kept (95-98); so a markup space at the edge or next to a line break leaves no space in the content, and a string holding the space stays in it",
+      "when": "a single markup space at the start or the end of a paragraph, a heading body, a list item's text, a table cell's content or a footnote's content, right before or right after a line break, or right before a footnote call, with nothing between it and that edge, that line break or that call that puts an element other than a tag into the content: a space is a white-space token (lexer.rs:100), and one right before or right after a blank line is inside the paragraph-break token (133-148); at either edge of a heading body or an item body in marker form, spaces and comments are trivia outside the body, which starts at the first token after the marker's trivia and ends before the trivia that precede the next token (parser.rs:40-47, 171-188, 1721-1729, 1785-1790), while in the function form of a heading or an item the body is a content block, which keeps its edge trivia inside its markup (parser.rs:777-785); at the end of an item's text when a child list follows, in marker form the space, the newline and the indent before the child's marker are one white-space token (lexer.rs:133-148), and it is inside the item's body, since a newline ends the body only when the next token's column is at or to the left of the column of the item's marker (parser.rs:181-188, 1573-1591, 1854-1886), and in function form the child's marker follows the newline at a line start (parser.rs:50-61, 119-121); a comment leaves nothing in the content, since it casts to no expression (ast.rs:233-245, 378-383, 456; kind.rs:369-378); a label is not put into the content: it marks the last element before it in the same body that is not a space, a paragraph break or a tag (typst-eval markup.rs:52-72; space.rs:25; par.rs:738; tag.rs:91); the body of strong, emph, link, sub, super, underline, strike and highlight enters the content with only a style added (typst-layout rules.rs:114-122, 220-233, 534-574, 576-589, 606-619, 621-639), text(…)[…] gives its body with styles and no element of its own (typst-library text/mod.rs:923-931), and realization walks a styled element's child, and a show rule's output between its tags, into the same sink (typst-realize lib.rs:266-278, 413-432), so a call's brackets put no element between a space and what lies beyond them; a table cell's content is laid out as a fragment of its own (typst-layout grid/mod.rs:55), and so is a footnote's entry (flow/compose.rs:604-616), which is spacing, the footnote's number, weak spacing and then the footnote's content (rules.rs:392-402), each fragment realized by itself (flow/mod.rs:145-154); the body of align(…)[…] carries an alignment style (rules.rs:671-672), which interrupts the paragraph around it (typst-realize lib.rs:1071), and the body of par(…)[…] is realized as a paragraph of its own (typst-layout inline/mod.rs:99-106); a line break is a \\ followed by white space or by the end of the input (lexer.rs:542-543), which is cast to a line-break expression (ast.rs:390) and evaluates to the line-break element (typst-eval markup.rs:105-111); a footnote call's rule gives zero-width weak spacing and then the number (typst-layout rules.rs:385-390; typst-library spacing.rs:68-73)",
+      "writerWhen": "a single space from document text that has, on either side of it, with nothing between but comments, labels, the brackets of inline calls and nodes that write nothing: the start or the end of a paragraph, a heading body, a list item's text, a table cell's content or a footnote's content; a line break; or, when the space comes before it, a footnote call",
+      "choice": "DS2-35; DS2-45; DS2-46; DS2-48; DS2-50",
+      "effect": "a markup space becomes a space element and a string a text element (typst-eval markup.rs:73, 89-103; value.rs:199), and a heading's or an item's body is evaluated as markup of its own (markup.rs:210-226); outside a paragraph a space element is dropped (typst-realize lib.rs:764-767); the paragraph grouping takes text, spacing, a line break, a smart quote, an inline element or a box as its trigger and a space inside it, and any other element, a list item among them, interrupts it (1046-1073), and finishing a grouping trims the trailing elements that are not triggers (905-909); space collapsing, run once over a paragraph (1191-1194), over a fragment that holds only inline content (790-799) or at the end of a paragraph's own realization (806-809), drops a space element at the start and at the end of its range and ignores tags, among them those realization puts around a labelled element (spaces.rs:23-75, 78-100; lib.rs:413-432); a line break is destructive there: a space element kept right before it is removed (spaces.rs:44-50, 87-94), and one right after it is not kept (52-58), so it discards a space element right before it and right after it; weak spacing, among it the zero-width spacing before a footnote's number, is destructive by the same lines (81-86), so a space element right before a footnote call is removed, while the number after the call is supportive and keeps a space after it; fractional spacing is destructive by the same lines, and the writer writes none; a text element is supportive and is kept (95-98); so a markup space at such an edge, next to a line break or right before a footnote call is not laid out, and a string holding the space is",
       "writer": "other-form",
       "source": [
         {
@@ -2402,6 +2438,285 @@
           "file": "crates/typst-realize/src/spaces.rs",
           "lines": "78-100",
           "sha256": "26f2955ea3ac8818342431f28161b6f5d7c0ed770dd7865f04905d4d164f9803"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "777-785",
+          "sha256": "7b8f45198a9bd982ba83cc469871c3a3cd7f8d1f683c3dd57315f4b263a1682d"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1573-1591",
+          "sha256": "9d12ee5a62eb2dd84dc31061a9189b7d56d592f64beecf16c936fdd17831d0d2"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1854-1886",
+          "sha256": "cc648ce0f3be14d19e853c6379cf0d0bced9afc37cc17d7a335580c0b3afb672"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "50-61",
+          "sha256": "523af381989f964b7ef0b875b39faa2654a9745bdea207337e2037be18022d73"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "119-121",
+          "sha256": "afd7ee965b14a69fa1be6bd7aca1d0110d1b9e7d0fb88f0873b47520a74405d5"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "114-122",
+          "sha256": "d9b751e0b7d20f599a84e132dcc78acde59ddc7016338e081d222f730bcbc8ed"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "220-233",
+          "sha256": "bb0348366e5098421eb3135322ded606a969786b148a8f1aa3e3f6bbf30977ce"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "534-574",
+          "sha256": "fe4ce0d824e36bbc25c2fe23a3ec3d275a3679ea967663499a9558faa738b31e"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "576-589",
+          "sha256": "b16c1f77adf54e8bb41b12a87573114783bf1ddf82702647be9676f1cb97c609"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "606-619",
+          "sha256": "62cdb5cb552dd887dae3ca83b0e3762e481f97645ab24aeadec662e793fde557"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "621-639",
+          "sha256": "8033c8cea8d654a43dd832b4b945e904392851de21eb03f01b1fcdaa89d83871"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/text/mod.rs",
+          "lines": "923-931",
+          "sha256": "6b020b32c700e1d9f2e51781f4cadacf2a379cf2139b2e321a6188460ac3592a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "266-278",
+          "sha256": "64906c1358b72526f509007ec4a29ab7d2a5fef367fe74a0a759bbb5ee3ef148"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/grid/mod.rs",
+          "lines": "55",
+          "sha256": "6410388ede98f2fae1015c0d765d484b1b5503a14e752be8e1d9b1027fce4cd0"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/flow/compose.rs",
+          "lines": "604-616",
+          "sha256": "938da9e0dcce3a1b94c44fd6c8ced569a05d4c77104d6252504aa56929b6880f"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "392-402",
+          "sha256": "01f0069f028465c7fdf128be4930ade2df8c165ec1dd83f8817bb76db4c20cea"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/flow/mod.rs",
+          "lines": "145-154",
+          "sha256": "0ba20d759f26e942d534e690aa06c22736af45c8dee724e4451aa4b51ecded86"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "671-672",
+          "sha256": "2600e9ac1b4600d67f30110aa0cf6408acfbd5130b08567366b605309a7c5de0"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "1046-1073",
+          "sha256": "ede3f5acd6d4509f8520987113673b9d19de05427ec3690c32ab36986c801cc2"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/inline/mod.rs",
+          "lines": "99-106",
+          "sha256": "9fc4aa28d515c73dddab0283e5870d82bfa43cdfc406d5b4d4e880449370b37f"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "806-809",
+          "sha256": "a0c04b91969945f8cbe44bcdf9baba46e21ccbeaf3a5765392934f80da8b97f1"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "905-909",
+          "sha256": "8efa815dd2c4edb21661764ab00992e03f6537bc0965619cb9904578af3ff449"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "385-390",
+          "sha256": "dbcaf26fb32a5ca182f065d4d3a7b1c46e580ecd5de6e8d1d5bbc08145f00e4f"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/spacing.rs",
+          "lines": "68-73",
+          "sha256": "24374af0bb65a7530502bd28acdf8170ea315da14396eda238e8be9a39329fbf"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/spaces.rs",
+          "lines": "81-86",
+          "sha256": "4ebe8d04c81540ffa2b800da0c6298eff6f9970bab38346d948dcc1a655f9545"
+        }
+      ],
+      "kind": "T3"
+    },
+    {
+      "id": "markup.space-after-space",
+      "context": "markup-text",
+      "chars": [
+        " "
+      ],
+      "when": "a single markup space that becomes a space element right after another space element that space collapsing has kept, with nothing between the two but tags, which are invisible there (typst-realize spaces.rs:79-80), or what leaves no element: a style boundary, since realization walks a styled element's child into the same sink with the styles on it (typst-realize lib.rs:275-278), the brackets of a call whose rule gives its body with only a style added (typst-layout rules.rs:114-122, 220-233, 534-574, 576-589, 606-619, 621-639; typst-library text/mod.rs:923-931), whose output is walked into the same sink (typst-realize lib.rs:413-432), a comment, which casts to no expression (ast.rs:456; kind.rs:369-378), and a label, which is not put into the content (typst-eval markup.rs:52-72); two spaces written next to each other with nothing between are one white-space token instead (row markup.space-run)",
+      "writerWhen": "a single space from document text that has on its left, with nothing between but comments, labels, the brackets of inline calls and nodes that write nothing, another single space that was written plain",
+      "choice": "DS2-50",
+      "effect": "space collapsing keeps a space element only right after a supportive element (spaces.rs:52-58, 95-98), so the second of two space elements with only invisible elements between them is dropped, and the one kept has the styles of the first (19-20, 23-75); a string holding the space is a text element (typst-eval markup.rs:73; value.rs:199), which is supportive, so both spaces stay when either is a string",
+      "writer": "other-form",
+      "source": [
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/spaces.rs",
+          "lines": "19-20",
+          "sha256": "d2572c33de9955b52da1096c203b76c0a98ec19ddcc26445e081bbe8576e717c"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/spaces.rs",
+          "lines": "23-75",
+          "sha256": "5323c3c3b834504056d203cffc17ceba8be759794ca0cb03f7ded9784a456d3a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/spaces.rs",
+          "lines": "52-58",
+          "sha256": "9d7b32379aed2407fbfd324a73b4256379dc0a0237fc59ce4b7c9ed6ac386f58"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/spaces.rs",
+          "lines": "79-80",
+          "sha256": "f964cbf28c14c3a5bb0300d483f15070a7a8a97103f9927009609268cabf3e9d"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/spaces.rs",
+          "lines": "95-98",
+          "sha256": "e204074a46772cb7dd5dd8f91cdc975396f11f1f5f57e16df470d30a791baa58"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "275-278",
+          "sha256": "1e6f0f573b7c7c4eded1dd20bcb7ec2b9ba85bfa52c76316c1566a4ecc61f477"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-realize/src/lib.rs",
+          "lines": "413-432",
+          "sha256": "d3096d3bc61267b16baba1956116449a6297b05d617a511df88c5bec106928bc"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "114-122",
+          "sha256": "d9b751e0b7d20f599a84e132dcc78acde59ddc7016338e081d222f730bcbc8ed"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "220-233",
+          "sha256": "bb0348366e5098421eb3135322ded606a969786b148a8f1aa3e3f6bbf30977ce"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "534-574",
+          "sha256": "fe4ce0d824e36bbc25c2fe23a3ec3d275a3679ea967663499a9558faa738b31e"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "576-589",
+          "sha256": "b16c1f77adf54e8bb41b12a87573114783bf1ddf82702647be9676f1cb97c609"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "606-619",
+          "sha256": "62cdb5cb552dd887dae3ca83b0e3762e481f97645ab24aeadec662e793fde557"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/rules.rs",
+          "lines": "621-639",
+          "sha256": "8033c8cea8d654a43dd832b4b945e904392851de21eb03f01b1fcdaa89d83871"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/text/mod.rs",
+          "lines": "923-931",
+          "sha256": "6b020b32c700e1d9f2e51781f4cadacf2a379cf2139b2e321a6188460ac3592a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/ast.rs",
+          "lines": "456",
+          "sha256": "584bc1cacf998595a217340d894d66c60a32e8f690796210e04a0ced93ccf771"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/kind.rs",
+          "lines": "369-378",
+          "sha256": "00dc10fc55bae9adac76b46604f896140cec72bfee7806f0a5e78dedb702e0ec"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-eval/src/markup.rs",
+          "lines": "52-72",
+          "sha256": "458f8ab9e23f6e32801ab1099f3f265917df71f7eb009be560e8d84666560085"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-eval/src/markup.rs",
+          "lines": "73",
+          "sha256": "387429e1404abc699c453db600af783a8a9a6b10ae6998cead6cd7320c936e7a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/foundations/value.rs",
+          "lines": "199",
+          "sha256": "40aa739e8b36bfb9f7829a1676b4a1d9f5cc3722d8b6ac241fe25052738357fc"
         }
       ],
       "kind": "T3"
@@ -2415,7 +2730,7 @@
         "h",
         " "
       ],
-      "when": "a : outside a term item, which the writer never opens (parser.rs:126-130, 201-212); a > (lexer.rs:520); an h not followed by ttp:// or ttps:// (490-491), which row markup.slash keeps from forming; a single space not at an edge of row markup.edge-space; and every other character",
+      "when": "a : outside a term item, which the writer never opens (parser.rs:126-130, 201-212); a > (lexer.rs:520); an h not followed by ttp:// or ttps:// (490-491), which row markup.slash keeps from forming; a single space not at an edge of row markup.edge-space and not after a space as row markup.space-after-space says; and every other character",
       "effect": "text",
       "writer": "as-is",
       "source": [
