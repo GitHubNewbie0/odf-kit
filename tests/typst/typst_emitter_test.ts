@@ -1,11 +1,55 @@
-import { modelToTypst } from "../../src/odt/to-typst/emitter.js";
+/**
+ * The Typst emitter, src/odt/to-typst/emitter.ts: the mapping from the ODT
+ * reader's model to the Typst write engine's tree.
+ *
+ * T3: Typst's implementation at v0.15.1, as the rows of spec/typst-syntax.json
+ * record it (canon FA-1). Every expected text is derived by hand from the row
+ * or the ruling its test name or comment cites, or from a line of
+ * construction.md part 8 that DS2-24 fixes.
+ *
+ * T4: DS2-1 — the mapping builds the engine's tree and writes no Typst text;
+ * DS2-30 — the 71 tests of the emitter as it was are kept, each re-cited, and
+ * six of them change by ruling (construction.md 9.2); MR-1 — the emitter and
+ * the reader's types are imported through their barrels.
+ */
+import fc from "fast-check";
+import { strToU8, zipSync } from "fflate";
+import { modelToTypst, odtToTypst } from "../../src/odt/to-typst/index.js";
 import type {
   OdtDocumentModel,
   BodyNode,
+  InlineNode,
   SectionNode,
+  TableCellNode,
+  TableRowNode,
   TrackedChangeNode,
   PageLayout,
-} from "../../src/odt/read/types.js";
+} from "../../src/odt/read/index.js";
+
+// ─── Seed ──────────────────────────────────────────────────────────────
+//
+// T4: DS1-22 — the gate runs a pinned seed, so a failure reproduces on every
+// run; an environment variable overrides it for soak runs.
+// ODF_KIT_PROPERTY_SEED unset: the pinned seed below. Set to an integer: that
+// seed. Set to "random": a fresh seed each run, printed so a failing soak run
+// can be replayed. The pinned value is the date of this file; any fixed
+// integer serves.
+const PINNED_SEED = 20261128;
+const seedSetting = process.env.ODF_KIT_PROPERTY_SEED;
+const seed =
+  seedSetting === undefined || seedSetting === ""
+    ? PINNED_SEED
+    : seedSetting === "random"
+      ? Math.floor(Math.random() * 2 ** 31) // any non-negative 31-bit integer
+      : Number.parseInt(seedSetting, 10);
+if (!Number.isSafeInteger(seed)) {
+  throw new Error(
+    `ODF_KIT_PROPERTY_SEED must be an integer or "random", got ${JSON.stringify(seedSetting)}`,
+  );
+}
+if (seedSetting !== undefined && seedSetting !== "")
+  console.log(`typst emitter property seed: ${seed}`);
+fc.configureGlobal({ seed });
 
 // ============================================================
 // Helpers
@@ -31,51 +75,91 @@ function heading(text: string, level: 1 | 2 | 3 | 4 | 5 | 6): BodyNode {
   return { kind: "heading", level, spans: [{ text }] };
 }
 
+/** A paragraph of the given inline nodes. */
+function p(...spans: InlineNode[]): BodyNode {
+  return { kind: "paragraph", spans };
+}
+
+/** The output for one paragraph of the given inline nodes. */
+function inline(...spans: InlineNode[]): string {
+  return modelToTypst(doc([p(...spans)]));
+}
+
+/** A table cell holding one text, as the reader gives it in `spans`. */
+function cell(text: string, extra: Partial<TableCellNode> = {}): TableCellNode {
+  return { spans: [{ text }], ...extra };
+}
+
+function row(...cells: TableCellNode[]): TableRowNode {
+  return { cells, isHeader: false };
+}
+
+function table(...rows: TableRowNode[]): BodyNode {
+  return { kind: "table", rows };
+}
+
+function list(ordered: boolean, ...texts: string[]): BodyNode {
+  return { kind: "list", ordered, items: texts.map((text) => ({ spans: [{ text }] })) };
+}
+
+function change(changeType: TrackedChangeNode["changeType"], body: BodyNode[]): TrackedChangeNode {
+  return { kind: "tracked-change", changeType, changeId: "c", body };
+}
+
 // ============================================================
 // Escaping
 // ============================================================
 
 describe("modelToTypst — Typst escaping", () => {
+  // T3: markup.backslash
   test("backslash in text is escaped", () => {
     const typ = modelToTypst(doc([para("a\\b")]));
     expect(typ).toContain("a\\\\b");
   });
 
+  // T3: markup.star (T4: R1 — escaped everywhere)
   test("asterisk in text is escaped", () => {
     const typ = modelToTypst(doc([para("a*b")]));
     expect(typ).toContain("a\\*b");
   });
 
+  // T3: markup.hash
   test("hash in text is escaped", () => {
     const typ = modelToTypst(doc([para("a#b")]));
     expect(typ).toContain("a\\#b");
   });
 
+  // T3: markup.underscore (T4: R1)
   test("underscore in text is escaped", () => {
     const typ = modelToTypst(doc([para("a_b")]));
     expect(typ).toContain("a\\_b");
   });
 
+  // T3: markup.dollar
   test("dollar sign in text is escaped", () => {
     const typ = modelToTypst(doc([para("$100")]));
     expect(typ).toContain("\\$100");
   });
 
+  // T3: markup.at (T4: R1)
   test("at sign in text is escaped", () => {
     const typ = modelToTypst(doc([para("@mention")]));
     expect(typ).toContain("\\@mention");
   });
 
+  // T3: markup.brackets
   test("square brackets in text are escaped", () => {
     const typ = modelToTypst(doc([para("[note]")]));
     expect(typ).toContain("\\[note\\]");
   });
 
+  // T3: markup.equals (T4: R11 — escaped at line start)
   test("leading = on a line is escaped to prevent heading", () => {
     const typ = modelToTypst(doc([para("= not a heading")]));
     expect(typ).toContain("\\= not a heading");
   });
 
+  // T3: markup.other
   test("plain text with no special characters is passed through unchanged", () => {
     const typ = modelToTypst(doc([para("Hello, world!")]));
     expect(typ).toContain("Hello, world!");
@@ -87,26 +171,31 @@ describe("modelToTypst — Typst escaping", () => {
 // ============================================================
 
 describe("modelToTypst — headings", () => {
+  // T3: heading.marker (T4: DS2-22, DS2-41 — the marker for depths 1 to 6)
   test("level 1 heading emits = prefix", () => {
     const typ = modelToTypst(doc([heading("Title", 1)]));
     expect(typ).toContain("= Title");
   });
 
+  // T3: heading.marker
   test("level 2 heading emits == prefix", () => {
     const typ = modelToTypst(doc([heading("Section", 2)]));
     expect(typ).toContain("== Section");
   });
 
+  // T3: heading.marker
   test("level 3 heading emits === prefix", () => {
     const typ = modelToTypst(doc([heading("Sub", 3)]));
     expect(typ).toContain("=== Sub");
   });
 
+  // T3: heading.marker (T4: DS2-41 — six is the deepest marker)
   test("level 6 heading emits ====== prefix", () => {
     const typ = modelToTypst(doc([heading("Deep", 6)]));
     expect(typ).toContain("====== Deep");
   });
 
+  // T3: markup.other
   test("heading content is preserved", () => {
     const typ = modelToTypst(doc([heading("My Document", 1)]));
     expect(typ).toContain("My Document");
@@ -118,16 +207,19 @@ describe("modelToTypst — headings", () => {
 // ============================================================
 
 describe("modelToTypst — paragraphs", () => {
+  // T3: markup.other
   test("plain paragraph emits text content", () => {
     const typ = modelToTypst(doc([para("Hello world")]));
     expect(typ).toContain("Hello world");
   });
 
+  // T4: construction.md part 6 — blocks are joined by a blank line (lexer.rs:143-144); R19 (4)
   test("two paragraphs are separated by a blank line", () => {
     const typ = modelToTypst(doc([para("First"), para("Second")]));
     expect(typ).toContain("First\n\nSecond");
   });
 
+  // T3: identifier.alignment
   test("paragraph with textAlign center wraps in #align(center)", () => {
     const body: BodyNode[] = [
       { kind: "paragraph", spans: [{ text: "centered" }], paragraphStyle: { textAlign: "center" } },
@@ -136,6 +228,7 @@ describe("modelToTypst — paragraphs", () => {
     expect(typ).toContain("#align(center)[centered]");
   });
 
+  // T3: identifier.alignment
   test("paragraph with textAlign right wraps in #align(right)", () => {
     const body: BodyNode[] = [
       { kind: "paragraph", spans: [{ text: "right" }], paragraphStyle: { textAlign: "right" } },
@@ -144,7 +237,10 @@ describe("modelToTypst — paragraphs", () => {
     expect(typ).toContain("#align(right)[right]");
   });
 
-  test("paragraph with textAlign justify wraps in #align(justify)", () => {
+  // T4: construction.md line 8.3 (DS2-24) — justify is not an alignment word;
+  // the paragraph is written #par(justify: true)[…]. This expected value
+  // changed from #align(justify)[justified].
+  test("paragraph with textAlign justify wraps in #par(justify: true) (line 8.3)", () => {
     const body: BodyNode[] = [
       {
         kind: "paragraph",
@@ -153,9 +249,10 @@ describe("modelToTypst — paragraphs", () => {
       },
     ];
     const typ = modelToTypst(doc(body));
-    expect(typ).toContain("#align(justify)[justified]");
+    expect(typ).toContain("#par(justify: true)[justified]");
   });
 
+  // T3: identifier.alignment
   test("paragraph with textAlign start wraps in #align(start)", () => {
     const body: BodyNode[] = [
       { kind: "paragraph", spans: [{ text: "x" }], paragraphStyle: { textAlign: "start" } },
@@ -164,6 +261,7 @@ describe("modelToTypst — paragraphs", () => {
     expect(typ).toContain("#align(start)[x]");
   });
 
+  // T4: construction.md part 4 — no textAlign, no wrapper
   test("paragraph with no paragraphStyle emits plain text", () => {
     const typ = modelToTypst(doc([para("plain")]));
     expect(typ).not.toContain("#align");
@@ -175,18 +273,23 @@ describe("modelToTypst — paragraphs", () => {
 // ============================================================
 
 describe("modelToTypst — inline formatting", () => {
-  test("bold span emits *text*", () => {
+  // T4: DS2-7 — strong is always the function form. This expected value
+  // changed from *bold*.
+  test("bold span emits #strong[text] (DS2-7)", () => {
     const body: BodyNode[] = [{ kind: "paragraph", spans: [{ text: "bold", bold: true }] }];
     const typ = modelToTypst(doc(body));
-    expect(typ).toContain("*bold*");
+    expect(typ).toContain("#strong[bold]");
   });
 
-  test("italic span emits _text_", () => {
+  // T4: DS2-7 — emphasis is always the function form. This expected value
+  // changed from _italic_.
+  test("italic span emits #emph[text] (DS2-7)", () => {
     const body: BodyNode[] = [{ kind: "paragraph", spans: [{ text: "italic", italic: true }] }];
     const typ = modelToTypst(doc(body));
-    expect(typ).toContain("_italic_");
+    expect(typ).toContain("#emph[italic]");
   });
 
+  // T4: R5 — the wrapping order of the emitter as it was
   test("underline span emits #underline[text]", () => {
     const body: BodyNode[] = [
       { kind: "paragraph", spans: [{ text: "underlined", underline: true }] },
@@ -195,6 +298,7 @@ describe("modelToTypst — inline formatting", () => {
     expect(typ).toContain("#underline[underlined]");
   });
 
+  // T4: R5
   test("strikethrough span emits #strike[text]", () => {
     const body: BodyNode[] = [
       { kind: "paragraph", spans: [{ text: "struck", strikethrough: true }] },
@@ -203,18 +307,21 @@ describe("modelToTypst — inline formatting", () => {
     expect(typ).toContain("#strike[struck]");
   });
 
+  // T4: R5
   test("superscript span emits #super[text]", () => {
     const body: BodyNode[] = [{ kind: "paragraph", spans: [{ text: "2", superscript: true }] }];
     const typ = modelToTypst(doc(body));
     expect(typ).toContain("#super[2]");
   });
 
+  // T4: R5
   test("subscript span emits #sub[text]", () => {
     const body: BodyNode[] = [{ kind: "paragraph", spans: [{ text: "2", subscript: true }] }];
     const typ = modelToTypst(doc(body));
     expect(typ).toContain("#sub[2]");
   });
 
+  // T3: string.end-and-escape, string.link-target
   test("hyperlink emits #link(href)[text]", () => {
     const body: BodyNode[] = [
       { kind: "paragraph", spans: [{ text: "click", href: "https://example.com" }] },
@@ -223,7 +330,10 @@ describe("modelToTypst — inline formatting", () => {
     expect(typ).toContain('#link("https://example.com")[click]');
   });
 
-  test("hard line break emits backslash newline", () => {
+  // T4: construction.md line 8.5 (DS2-24) — a line break is written \ and a
+  // space (lexer.rs:542-543), never a newline. This expected value changed
+  // from a backslash and a newline.
+  test("hard line break emits backslash space (line 8.5)", () => {
     const body: BodyNode[] = [
       {
         kind: "paragraph",
@@ -231,11 +341,11 @@ describe("modelToTypst — inline formatting", () => {
       },
     ];
     const typ = modelToTypst(doc(body));
-    expect(typ).toContain("\\\n");
-    expect(typ).toContain("before");
-    expect(typ).toContain("after");
+    expect(typ).toContain("before\\ after");
+    expect(typ).not.toContain("\n");
   });
 
+  // T4: construction.md part 4 — hidden → nothing
   test("hidden span produces no output", () => {
     const body: BodyNode[] = [
       { kind: "paragraph", spans: [{ text: "visible" }, { text: "hidden", hidden: true }] },
@@ -251,6 +361,7 @@ describe("modelToTypst — inline formatting", () => {
 // ============================================================
 
 describe("modelToTypst — SpanStyle (Tier 2)", () => {
+  // T3: string.rgb-hex
   test("fontColor emits #text(fill: rgb(...))[text]", () => {
     const body: BodyNode[] = [
       { kind: "paragraph", spans: [{ text: "red", style: { fontColor: "#ff0000" } }] },
@@ -259,6 +370,7 @@ describe("modelToTypst — SpanStyle (Tier 2)", () => {
     expect(typ).toContain('#text(fill: rgb("#ff0000"))[red]');
   });
 
+  // T3: font-size.number
   test("fontSize emits #text(size: Npt)[text]", () => {
     const body: BodyNode[] = [
       { kind: "paragraph", spans: [{ text: "big", style: { fontSize: 18 } }] },
@@ -267,6 +379,7 @@ describe("modelToTypst — SpanStyle (Tier 2)", () => {
     expect(typ).toContain("#text(size: 18pt)[big]");
   });
 
+  // T3: string.end-and-escape (T4: construction.md line 8.11, carried — one font name)
   test("fontFamily emits #text(font: ...)[text]", () => {
     const body: BodyNode[] = [
       { kind: "paragraph", spans: [{ text: "serif", style: { fontFamily: "Times New Roman" } }] },
@@ -275,6 +388,7 @@ describe("modelToTypst — SpanStyle (Tier 2)", () => {
     expect(typ).toContain('#text(font: "Times New Roman")[serif]');
   });
 
+  // T3: string.rgb-hex
   test("highlightColor emits #highlight(fill: rgb(...))[text]", () => {
     const body: BodyNode[] = [
       { kind: "paragraph", spans: [{ text: "hi", style: { highlightColor: "#ffff00" } }] },
@@ -283,6 +397,7 @@ describe("modelToTypst — SpanStyle (Tier 2)", () => {
     expect(typ).toContain('#highlight(fill: rgb("#ffff00"))[hi]');
   });
 
+  // T3: string.rgb-hex, font-size.number (T4: R19 (4) — arguments joined by a comma and a space)
   test("multiple SpanStyle properties combine on one span", () => {
     const body: BodyNode[] = [
       {
@@ -295,6 +410,7 @@ describe("modelToTypst — SpanStyle (Tier 2)", () => {
     expect(typ).toContain("size: 14pt");
   });
 
+  // T4: construction.md part 4 — text(…) only when a style field is present
   test("span with no style produces no #text wrapper", () => {
     const body: BodyNode[] = [{ kind: "paragraph", spans: [{ text: "plain" }] }];
     const typ = modelToTypst(doc(body));
@@ -307,6 +423,7 @@ describe("modelToTypst — SpanStyle (Tier 2)", () => {
 // ============================================================
 
 describe("modelToTypst — lists", () => {
+  // T3: markup.list-item-end
   test("unordered list emits - markers", () => {
     const body: BodyNode[] = [
       {
@@ -320,6 +437,7 @@ describe("modelToTypst — lists", () => {
     expect(typ).toContain("- Banana");
   });
 
+  // T3: markup.list-item-end
   test("ordered list emits + markers", () => {
     const body: BodyNode[] = [
       {
@@ -333,6 +451,7 @@ describe("modelToTypst — lists", () => {
     expect(typ).toContain("+ Second");
   });
 
+  // T3: markup.list-item-end — two spaces per level
   test("nested list indents sub-items with two spaces", () => {
     const body: BodyNode[] = [
       {
@@ -361,6 +480,7 @@ describe("modelToTypst — lists", () => {
 // ============================================================
 
 describe("modelToTypst — tables", () => {
+  // T4: R19 (4) — the table call on several lines
   test("table emits #table() call", () => {
     const body: BodyNode[] = [
       {
@@ -372,6 +492,7 @@ describe("modelToTypst — tables", () => {
     expect(typ).toContain("#table(");
   });
 
+  // T4: construction.md line 8.9 — the widest row's count; T3: integer.decimal
   test("table emits columns: N when no widths set", () => {
     const body: BodyNode[] = [
       {
@@ -383,6 +504,7 @@ describe("modelToTypst — tables", () => {
     expect(typ).toContain("columns: 2");
   });
 
+  // T3: length.table-column (T4: R22 (3))
   test("table emits columns tuple when column widths are set", () => {
     const body: BodyNode[] = [
       {
@@ -401,6 +523,7 @@ describe("modelToTypst — tables", () => {
     expect(typ).toContain("columns: (5cm, 10cm)");
   });
 
+  // T4: construction.md line 8.10 — spans as one paragraph when there is no body
   test("table cell content is emitted inside brackets", () => {
     const body: BodyNode[] = [
       {
@@ -412,6 +535,7 @@ describe("modelToTypst — tables", () => {
     expect(typ).toContain("[Hello]");
   });
 
+  // T4: DS2-30, R19 (3) — a table with no rows is a block that writes nothing
   test("empty table emits empty string", () => {
     const body: BodyNode[] = [{ kind: "table", rows: [] }];
     const typ = modelToTypst(doc(body));
@@ -424,6 +548,7 @@ describe("modelToTypst — tables", () => {
 // ============================================================
 
 describe("modelToTypst — images", () => {
+  // T4: DS2-8 — the placeholder; T3: block-comment.delimiters
   test("image emits a comment placeholder", () => {
     const body: BodyNode[] = [
       {
@@ -444,6 +569,7 @@ describe("modelToTypst — images", () => {
     expect(typ).toContain("5cm] */");
   });
 
+  // T4: DS2-8
   test("image placeholder uses title when name is absent", () => {
     const body: BodyNode[] = [
       {
@@ -455,6 +581,7 @@ describe("modelToTypst — images", () => {
     expect(typ).toContain("/* [image: My Photo] */");
   });
 
+  // T4: DS2-8
   test("image placeholder uses fallback label when name and title absent", () => {
     const body: BodyNode[] = [{ kind: "paragraph", spans: [{ kind: "image", data: "x" }] }];
     const typ = modelToTypst(doc(body));
@@ -467,6 +594,7 @@ describe("modelToTypst — images", () => {
 // ============================================================
 
 describe("modelToTypst — footnotes and bookmarks", () => {
+  // T4: construction.md part 4 — a note is #footnote[…] around its blocks
   test("footnote emits #footnote[body]", () => {
     const body: BodyNode[] = [
       {
@@ -488,6 +616,7 @@ describe("modelToTypst — footnotes and bookmarks", () => {
     expect(typ).toContain("note body");
   });
 
+  // T4: construction.md part 4 and part 13 — an endnote is written as a footnote
   test("endnote also emits #footnote[body]", () => {
     const body: BodyNode[] = [
       {
@@ -507,6 +636,7 @@ describe("modelToTypst — footnotes and bookmarks", () => {
     expect(typ).toContain("#footnote[");
   });
 
+  // T3: label.literal (T4: DS2-21)
   test("bookmark point emits label <name>", () => {
     const body: BodyNode[] = [
       {
@@ -518,6 +648,7 @@ describe("modelToTypst — footnotes and bookmarks", () => {
     expect(typ).toContain("<section-1>");
   });
 
+  // T3: label.literal (T4: DS2-21)
   test("bookmark start emits label <name>", () => {
     const body: BodyNode[] = [
       {
@@ -529,6 +660,7 @@ describe("modelToTypst — footnotes and bookmarks", () => {
     expect(typ).toContain("<ref-a>");
   });
 
+  // T4: DS2-21, construction.md part 4 — an end gives nothing
   test("bookmark end emits nothing", () => {
     const body: BodyNode[] = [
       {
@@ -546,7 +678,9 @@ describe("modelToTypst — footnotes and bookmarks", () => {
 // ============================================================
 
 describe("modelToTypst — text fields", () => {
-  test("pageNumber field emits Typst counter display", () => {
+  // T4: construction.md line 8.1 (DS2-24) — the page counter needs a context.
+  // This expected value changed from #counter(page).display().
+  test("pageNumber field emits #context counter(page).display() (line 8.1)", () => {
     const body: BodyNode[] = [
       {
         kind: "paragraph",
@@ -554,10 +688,12 @@ describe("modelToTypst — text fields", () => {
       },
     ];
     const typ = modelToTypst(doc(body));
-    expect(typ).toContain("#counter(page).display()");
+    expect(typ).toContain("#context counter(page).display()");
   });
 
-  test("pageCount field emits Typst counter final", () => {
+  // T4: construction.md line 8.2 (DS2-24). This expected value changed from
+  // #counter(page).final().first().
+  test("pageCount field emits #context counter(page).final().first() (line 8.2)", () => {
     const body: BodyNode[] = [
       {
         kind: "paragraph",
@@ -565,9 +701,10 @@ describe("modelToTypst — text fields", () => {
       },
     ];
     const typ = modelToTypst(doc(body));
-    expect(typ).toContain("#counter(page).final().first()");
+    expect(typ).toContain("#context counter(page).final().first()");
   });
 
+  // T3: markup.other
   test("other field types emit their stored value", () => {
     const body: BodyNode[] = [
       {
@@ -579,6 +716,7 @@ describe("modelToTypst — text fields", () => {
     expect(typ).toContain("My Document");
   });
 
+  // T3: markup.dash (T4: DS2-38 — the character before each - is a digit)
   test("date field emits stored date value", () => {
     const body: BodyNode[] = [
       {
@@ -596,6 +734,7 @@ describe("modelToTypst — text fields", () => {
 // ============================================================
 
 describe("modelToTypst — sections", () => {
+  // T4: DS2-8; T3: newline.chars
   test("named section emits comment header", () => {
     const section: SectionNode = {
       kind: "section",
@@ -606,12 +745,14 @@ describe("modelToTypst — sections", () => {
     expect(typ).toContain("// Section: Introduction");
   });
 
+  // T4: DS2-8
   test("unnamed section emits generic comment header", () => {
     const section: SectionNode = { kind: "section", body: [para("x")] };
     const typ = modelToTypst(doc([section]));
     expect(typ).toContain("// Section");
   });
 
+  // T4: DS2-49 — the comment, then the section's blocks
   test("section body content is emitted after the comment", () => {
     const section: SectionNode = {
       kind: "section",
@@ -632,6 +773,7 @@ describe("modelToTypst — sections", () => {
 describe("modelToTypst — TrackedChangeNode", () => {
   const changesOpt = { trackedChanges: "changes" as const };
 
+  // T4: construction.md part 4 — insertion → #underline[…] in "changes" mode
   test("insertion in changes mode emits #underline[body]", () => {
     const tc: TrackedChangeNode = {
       kind: "tracked-change",
@@ -644,6 +786,7 @@ describe("modelToTypst — TrackedChangeNode", () => {
     expect(typ).toContain("inserted");
   });
 
+  // T4: construction.md part 4 — deletion → #strike[…]
   test("deletion in changes mode emits #strike[body]", () => {
     const tc: TrackedChangeNode = {
       kind: "tracked-change",
@@ -656,6 +799,7 @@ describe("modelToTypst — TrackedChangeNode", () => {
     expect(typ).toContain("deleted");
   });
 
+  // T4: construction.md part 4 — format-change → its blocks, no wrapper
   test("format-change in changes mode emits body only", () => {
     const tc: TrackedChangeNode = {
       kind: "tracked-change",
@@ -669,6 +813,7 @@ describe("modelToTypst — TrackedChangeNode", () => {
     expect(typ).not.toContain("#strike");
   });
 
+  // T4: construction.md part 4 — other modes → its blocks
   test("TrackedChangeNode without changes mode renders body transparently", () => {
     const tc: TrackedChangeNode = {
       kind: "tracked-change",
@@ -681,6 +826,7 @@ describe("modelToTypst — TrackedChangeNode", () => {
     expect(typ).not.toContain("#underline");
   });
 
+  // T4: construction.md part 4
   test("TrackedChangeNode with final mode renders body transparently", () => {
     const tc: TrackedChangeNode = {
       kind: "tracked-change",
@@ -699,6 +845,7 @@ describe("modelToTypst — TrackedChangeNode", () => {
 // ============================================================
 
 describe("modelToTypst — page setup", () => {
+  // T3: length.page-size (T4: R9)
   test("pageLayout emits #set page() directive", () => {
     const layout: PageLayout = { width: "21cm", height: "29.7cm" };
     const typ = modelToTypst(doc([], layout));
@@ -707,6 +854,7 @@ describe("modelToTypst — page setup", () => {
     expect(typ).toContain("height: 29.7cm");
   });
 
+  // T3: length.page-margin
   test("pageLayout margins emit as nested tuple", () => {
     const layout: PageLayout = {
       marginTop: "2.54cm",
@@ -720,6 +868,7 @@ describe("modelToTypst — page setup", () => {
     expect(typ).toContain("left: 3cm");
   });
 
+  // T3: length.page-size
   test("partial pageLayout emits only present fields", () => {
     const layout: PageLayout = { width: "17cm" };
     const typ = modelToTypst(doc([], layout));
@@ -728,11 +877,13 @@ describe("modelToTypst — page setup", () => {
     expect(typ).not.toContain("margin:");
   });
 
+  // T4: construction.md part 4 — SetPage only when there is a page layout
   test("no pageLayout emits no #set page directive", () => {
     const typ = modelToTypst(doc([para("text")]));
     expect(typ).not.toContain("#set page(");
   });
 
+  // T4: R9 — #set page comes first and is followed by a newline
   test("#set page appears before body content", () => {
     const layout: PageLayout = { width: "21cm" };
     const typ = modelToTypst(doc([para("body")], layout));
@@ -745,13 +896,617 @@ describe("modelToTypst — page setup", () => {
 // ============================================================
 
 describe("modelToTypst — empty document", () => {
+  // T4: R19 — an empty document writes nothing
   test("empty body produces empty string", () => {
     const typ = modelToTypst(doc([]));
     expect(typ.trim()).toBe("");
   });
 
+  // T4: R19 (4) — no newline at the end of the output
   test("single paragraph produces non-empty string", () => {
     const typ = modelToTypst(doc([para("hello")]));
     expect(typ.trim()).toBe("hello");
+  });
+});
+
+// ============================================================
+// Each field of the model that is written reaches its writer (R10)
+// ============================================================
+
+describe("modelToTypst — TextSpan.text through the markup writer", () => {
+  test('markup.quotes: say "hi" is written say \\"hi\\"', () => {
+    expect(inline({ text: 'say "hi"' })).toBe('say \\"hi\\"');
+  });
+
+  test("markup.dash (DS2-38): x -5 is written x \\-5", () => {
+    expect(inline({ text: "x -5" })).toBe("x \\-5");
+  });
+
+  test("markup.dot: a paragraph 1. intro is written 1\\. intro", () => {
+    expect(inline({ text: "1. intro" })).toBe("1\\. intro");
+  });
+
+  test("markup.slash: a//b is written a\\//b", () => {
+    expect(inline({ text: "a//b" })).toBe("a\\//b");
+  });
+
+  test("markup.after-expression (DS2-20): an underlined u then .at(1) is written #underline[u]\\.at(1)", () => {
+    expect(inline({ text: "u", underline: true }, { text: ".at(1)" })).toBe(
+      "#underline[u]\\.at(1)",
+    );
+  });
+
+  test("markup.dash: a field value - x at a paragraph's start is written \\- x", () => {
+    expect(inline({ kind: "field", fieldType: "title", value: "- x" })).toBe("\\- x");
+  });
+
+  test("markup.newline (DS2-16): a newline in text is written as one space", () => {
+    expect(inline({ text: "a\nb" })).toBe("a b");
+  });
+
+  test("markup.tab (DS2-17): a tab is written as one space", () => {
+    expect(inline({ text: "a\tb" })).toBe("a b");
+  });
+
+  test('markup.space-run (DS2-17): two spaces are written as the string #"  "', () => {
+    expect(inline({ text: "a  b" })).toBe('a#"  "b');
+  });
+
+  test('markup.edge-space (DS2-35, DS2-50): a space at a paragraph\'s start is written #" "', () => {
+    expect(inline({ text: " a" })).toBe('#" "a');
+  });
+
+  test('markup.edge-space (DS2-50 case 3): a space before a footnote call is written #" "', () => {
+    expect(
+      inline(
+        { text: "a " },
+        { kind: "note", noteClass: "footnote", id: "n", citation: "1", body: [para("n")] },
+      ),
+    ).toBe('a#" "#footnote[n]');
+  });
+});
+
+describe("modelToTypst — the other inline fields", () => {
+  test('string.end-and-escape: a link target a"b\\ is written #link("a\\"b\\\\")[x]', () => {
+    expect(inline({ text: "x", href: 'a"b\\' })).toBe('#link("a\\"b\\\\")[x]');
+  });
+
+  test("string.link-target (DS2-11): an empty link target leaves the link out and writes its text", () => {
+    expect(inline({ text: "x", href: "" })).toBe("x");
+  });
+
+  test('label.literal (DS2-21): a bookmark named Bookmark 1 is written #label("Bookmark 1")', () => {
+    expect(inline({ text: "x" }, { kind: "bookmark", name: "Bookmark 1", position: "point" })).toBe(
+      'x#label("Bookmark 1")',
+    );
+  });
+
+  test("label.empty-name (DS2-11): a bookmark with an empty name writes nothing", () => {
+    expect(inline({ text: "x" }, { kind: "bookmark", name: "", position: "start" })).toBe("x");
+  });
+
+  test("block-comment.delimiters (DS2-8): an image named x*/y is written /* [image: image] */", () => {
+    expect(inline({ kind: "image", data: "", name: "x*/y" })).toBe("/* [image: image] */");
+  });
+
+  test("block-comment.delimiters (DS2-8): an image title holding */ is left out", () => {
+    expect(inline({ kind: "image", data: "", title: "My*/Photo" })).toBe("/* [image: image] */");
+  });
+
+  test("DS2-8: an image's width and height are written when both are carried", () => {
+    expect(
+      inline({ kind: "image", data: "", name: "logo", width: "17cm", height: "5.736cm" }),
+    ).toBe("/* [image: logo 17cm × 5.736cm] */");
+  });
+
+  test("block-comment.delimiters (DS2-8): an image height holding */ leaves out the size", () => {
+    expect(inline({ kind: "image", data: "", name: "logo", width: "10cm", height: "5*/cm" })).toBe(
+      "/* [image: logo] */",
+    );
+  });
+
+  test("markup.hash, markup.star: a field's value *Draft* #1 is written \\*Draft\\* \\#1", () => {
+    expect(inline({ kind: "field", fieldType: "title", value: "*Draft* #1" })).toBe(
+      "\\*Draft\\* \\#1",
+    );
+  });
+});
+
+describe("modelToTypst — SpanStyle fields", () => {
+  test("string.rgb-hex: a font colour without # is written as handed", () => {
+    expect(inline({ text: "x", style: { fontColor: "FF0000" } })).toBe(
+      '#text(fill: rgb("FF0000"))[x]',
+    );
+  });
+
+  test('string.rgb-hex (DS2-11): a font colour holding " is left out, and with it the text call', () => {
+    expect(inline({ text: "x", style: { fontColor: '#f00"' } })).toBe("x");
+  });
+
+  test("string.rgb-hex (DS2-11): a highlight colour that is not hex is left out, and with it the highlight call", () => {
+    expect(inline({ text: "x", style: { highlightColor: '#ff0")[#x' } })).toBe("x");
+  });
+
+  test('string.end-and-escape: a font family A "B" \\ C is written "A \\"B\\" \\\\ C"', () => {
+    expect(inline({ text: "x", style: { fontFamily: 'A "B" \\ C' } })).toBe(
+      '#text(font: "A \\"B\\" \\\\ C")[x]',
+    );
+  });
+
+  test("construction.md line 8.11, carried: a CSS family list is written as one font name", () => {
+    expect(inline({ text: "x", style: { fontFamily: "Liberation Serif, serif" } })).toBe(
+      '#text(font: "Liberation Serif, serif")[x]',
+    );
+  });
+
+  test("font-size.not-a-number (DS2-11): a font size of Infinity is left out, and with it the text call", () => {
+    expect(inline({ text: "x", style: { fontSize: Infinity } })).toBe("x");
+  });
+
+  test("DS2-13: a negative font size is written as handed", () => {
+    expect(inline({ text: "x", style: { fontSize: -2.5 } })).toBe("#text(size: -2.5pt)[x]");
+  });
+
+  test("DS2-11: with the font colour left out, the size is still written", () => {
+    expect(inline({ text: "x", style: { fontColor: "red", fontSize: 12 } })).toBe(
+      "#text(size: 12pt)[x]",
+    );
+  });
+});
+
+describe("modelToTypst — page layout fields", () => {
+  test("length.trailing-dot (DS2-15): a page width 21.cm is written 21cm", () => {
+    expect(modelToTypst(doc([], { width: "21.cm" }))).toBe("#set page(width: 21cm)\n");
+  });
+
+  test("length.unit-suffix (DS2-11): a page height 29.7cm), (x is left out", () => {
+    expect(modelToTypst(doc([], { width: "21cm", height: "29.7cm), (x" }))).toBe(
+      "#set page(width: 21cm)\n",
+    );
+  });
+
+  test("DS2-44: a page width of 6pc is written in core's canonical form, 2.54cm", () => {
+    expect(modelToTypst(doc([], { width: "6pc" }))).toBe("#set page(width: 2.54cm)\n");
+  });
+
+  test("length.page-margin: each margin is written as handed or left out (DS2-13, DS2-44, DS2-51 (2))", () => {
+    const layout: PageLayout = {
+      marginTop: "1.5in",
+      marginBottom: "-2mm",
+      marginLeft: "5%",
+      marginRight: "13px",
+    };
+    expect(modelToTypst(doc([], layout))).toBe(
+      "#set page(margin: (top: 1.5in, bottom: -2mm, right: 9.75pt))\n",
+    );
+  });
+
+  test("R15 (2): #set page then blocks that write nothing is followed by the blank-line join", () => {
+    expect(modelToTypst(doc([p()], { width: "21cm" }))).toBe("#set page(width: 21cm)\n\n");
+  });
+
+  test("construction.md part 4: a page layout with no length writes no #set page", () => {
+    expect(modelToTypst(doc([para("x")], { orientation: "portrait" }))).toBe("x");
+  });
+});
+
+describe("modelToTypst — heading level and alignment", () => {
+  test("heading.function-form (DS2-41): a level of 7 from code is written #heading(depth: 7)[…]", () => {
+    const h = { kind: "heading", level: 7, spans: [{ text: "x" }] } as unknown as BodyNode;
+    expect(modelToTypst(doc([h]))).toBe("#heading(depth: 7)[x]");
+  });
+
+  test("integer.not-positive (DS2-22): a level of 0 from code writes the heading as a paragraph", () => {
+    const h = { kind: "heading", level: 0, spans: [{ text: "x" }] } as unknown as BodyNode;
+    expect(modelToTypst(doc([h]))).toBe("x");
+  });
+
+  test.each(["left", "end"])("identifier.alignment: textAlign %s is written #align(%s)[…]", (a) => {
+    const body: BodyNode[] = [
+      { kind: "paragraph", spans: [{ text: "x" }], paragraphStyle: { textAlign: a } },
+    ];
+    expect(modelToTypst(doc(body))).toBe(`#align(${a})[x]`);
+  });
+});
+
+describe("modelToTypst — table fields", () => {
+  test("length.table-column (R22 (3)): a column with no width gets 1fr", () => {
+    const t = table(
+      row(
+        cell("A", { cellStyle: { columnWidth: "3cm" } }),
+        cell("B"),
+        cell("C", { cellStyle: { columnWidth: "1in" } }),
+      ),
+    );
+    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: (3cm, 1fr, 1in),\n  [A], [B], [C]\n)");
+  });
+
+  test("length.unit-suffix (DS2-11): a column width 5cm), (x is left out and its column gets 1fr", () => {
+    const t = table(
+      row(
+        cell("A", { cellStyle: { columnWidth: "5cm), (x" } }),
+        cell("B", { cellStyle: { columnWidth: "2cm" } }),
+      ),
+    );
+    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: (1fr, 2cm),\n  [A], [B]\n)");
+  });
+
+  test("construction.md line 8.8: a column span is written table.cell(colspan: 2)[…] and counts two columns", () => {
+    const t = table(
+      row(cell("A", { colSpan: 2 }), cell("B")),
+      row(cell("C"), cell("D"), cell("E")),
+    );
+    expect(modelToTypst(doc([t]))).toBe(
+      "#table(\n  columns: 3,\n  table.cell(colspan: 2)[A], [B], [C], [D], [E]\n)",
+    );
+  });
+
+  test("construction.md lines 8.8, 8.9: a row span is written table.cell(rowspan: 2)[…] and holds its column in the row below", () => {
+    const t = table(row(cell("A", { rowSpan: 2 }), cell("B")), row(cell("C")));
+    expect(modelToTypst(doc([t]))).toBe(
+      "#table(\n  columns: 2,\n  table.cell(rowspan: 2)[A], [B], [C]\n)",
+    );
+  });
+
+  test("construction.md lines 8.8, 8.9: a cell spanning two columns and two rows holds both columns below", () => {
+    const t = table(row(cell("A", { colSpan: 2, rowSpan: 2 }), cell("B")), row(cell("C")));
+    expect(modelToTypst(doc([t]))).toBe(
+      "#table(\n  columns: 3,\n  table.cell(colspan: 2, rowspan: 2)[A], [B], [C]\n)",
+    );
+  });
+
+  // T4: DS2-11 (DS1-21's principle) — a span left out counts as absent, so
+  // its cell covers one column and one row. 2.5 fails integer.decimal;
+  // 10000000000 fails integer.too-large (DS2-40).
+  test("integer.decimal (DS2-11): a column span the integer writer leaves out counts as one column", () => {
+    const t = table(row(cell("A", { colSpan: 2.5 }), cell("B")), row(cell("C"), cell("D")));
+    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: 2,\n  [A], [B], [C], [D]\n)");
+  });
+
+  test("integer.too-large (DS2-11): a row span the integer writer leaves out holds no column below", () => {
+    const t = table(row(cell("A", { rowSpan: 1e10 }), cell("B")), row(cell("C"), cell("D")));
+    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: 2,\n  [A], [B], [C], [D]\n)");
+  });
+
+  test("line 8.10: a cell whose body is empty is written [], whatever its spans hold", () => {
+    const t = table(row({ spans: [{ text: "x" }], body: [] }));
+    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: 1,\n  []\n)");
+  });
+});
+
+// ============================================================
+// The fixed lines of construction.md part 8 (DS2-24)
+// ============================================================
+
+describe("modelToTypst — construction.md part 8, the fixed lines", () => {
+  test("line 8.1 and line 8.2: the page fields in a sentence", () => {
+    expect(
+      inline(
+        { text: "Page " },
+        { kind: "field", fieldType: "pageNumber", value: "1" },
+        { text: " of " },
+        { kind: "field", fieldType: "pageCount", value: "2" },
+      ),
+    ).toBe("Page #context counter(page).display() of #context counter(page).final().first()");
+  });
+
+  test("line 8.3: a justified paragraph is written #par(justify: true)[…]", () => {
+    const body: BodyNode[] = [
+      { kind: "paragraph", spans: [{ text: "x" }], paragraphStyle: { textAlign: "justify" } },
+    ];
+    expect(modelToTypst(doc(body))).toBe("#par(justify: true)[x]");
+  });
+
+  test("line 8.4 (DS2-22, DS2-52): a bookmark in a heading writes the heading in function form", () => {
+    const h: BodyNode = {
+      kind: "heading",
+      level: 1,
+      spans: [{ text: "a" }, { kind: "bookmark", name: "b", position: "point" }, { text: " c" }],
+    };
+    expect(modelToTypst(doc([h]))).toBe("#heading(depth: 1)[a<b> c]");
+  });
+
+  test("line 8.5: a line break in a heading keeps the heading whole", () => {
+    const h: BodyNode = {
+      kind: "heading",
+      level: 1,
+      spans: [{ text: "a" }, { text: "", lineBreak: true }, { text: "b" }],
+    };
+    expect(modelToTypst(doc([h]))).toBe("= a\\ b");
+  });
+
+  test("line 8.6: a line break in a list item keeps the item whole", () => {
+    const l: BodyNode = {
+      kind: "list",
+      ordered: false,
+      items: [{ spans: [{ text: "a" }, { text: "", lineBreak: true }, { text: "b" }] }],
+    };
+    expect(modelToTypst(doc([l]))).toBe("- a\\ b");
+  });
+
+  test("line 8.7 (DS2-23, DS2-34): a list after a list is written #list(…)", () => {
+    expect(modelToTypst(doc([list(false, "a"), list(false, "b")]))).toBe("- a\n\n#list([b])");
+  });
+
+  test("line 8.7 (DS2-23, DS2-34): an ordered list after an ordered list is written #enum(…)", () => {
+    expect(modelToTypst(doc([list(true, "a"), list(true, "b")]))).toBe("+ a\n\n#enum([b])");
+  });
+
+  test("line 8.9: the column count is the widest row's, not the first row's", () => {
+    const t = table(row(), row(cell("A"), cell("B")));
+    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: 2,\n  [A], [B]\n)");
+  });
+
+  test("line 8.9: a first row shorter than the widest row gives no width tuple", () => {
+    const t = table(
+      row(cell("A", { cellStyle: { columnWidth: "1cm" } })),
+      row(cell("B"), cell("C")),
+    );
+    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: 2,\n  [A], [B], [C]\n)");
+  });
+
+  test("line 8.9 (integer.not-positive, DS2-11): rows with no cells write no column count", () => {
+    expect(modelToTypst(doc([table(row())]))).toBe("#table(\n  \n)");
+  });
+
+  test("line 8.10 (DS2-42): a cell's body holding a list is written as a list in the cell", () => {
+    const l = list(false, "x", "y");
+    const t = table(row({ spans: [], body: [l] }));
+    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: 1,\n  [\n- x\n- y]\n)");
+  });
+
+  test("line 8.13: an unknown textAlign writes no wrapper", () => {
+    const body: BodyNode[] = [
+      { kind: "paragraph", spans: [{ text: "x" }], paragraphStyle: { textAlign: "middle" } },
+    ];
+    expect(modelToTypst(doc(body))).toBe("x");
+  });
+
+  test("line 8.14 (DS2-4's form): an unknown changeType in changes mode throws, naming it", () => {
+    const tc = { ...change("insertion", [para("x")]), changeType: "bogus" } as unknown as BodyNode;
+    expect(() => modelToTypst(doc([tc]), { trackedChanges: "changes" })).toThrow(
+      'modelToTypst: unknown TrackedChangeNode changeType "bogus"',
+    );
+  });
+});
+
+// ============================================================
+// Throws (DS2-4; LEAD-044, LEAD-058)
+// ============================================================
+
+describe("modelToTypst — unknown kinds throw", () => {
+  test("DS2-4: an unknown block kind throws, naming the kind", () => {
+    const bogus = { kind: "mystery" } as unknown as BodyNode;
+    expect(() => modelToTypst(doc([bogus]))).toThrow(
+      'modelToTypst: unknown BodyNode kind "mystery"',
+    );
+  });
+
+  test("DS2-4: an unknown block kind inside a section throws, naming the kind", () => {
+    const bogus = { kind: "mystery" } as unknown as BodyNode;
+    const s: SectionNode = { kind: "section", body: [bogus] };
+    expect(() => modelToTypst(doc([s]))).toThrow('unknown BodyNode kind "mystery"');
+  });
+
+  test("DS2-4: an unknown changeType outside changes mode gives its blocks, as before", () => {
+    const tc = { ...change("insertion", [para("x")]), changeType: "bogus" } as unknown as BodyNode;
+    expect(modelToTypst(doc([tc]))).toBe("x");
+  });
+});
+
+// ============================================================
+// The mapping's own points
+// ============================================================
+
+describe("odtToTypst", () => {
+  // T4: odtToTypst's JSDoc — readOdt() then modelToTypst(); T3: markup.quotes.
+  test('markup.quotes: a package whose one paragraph is say "hi" is written say \\"hi\\"', () => {
+    const content =
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+      'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.4">' +
+      '<office:body><office:text><text:p>say "hi"</text:p></office:text></office:body>' +
+      "</office:document-content>";
+    const bytes = zipSync({
+      mimetype: [strToU8("application/vnd.oasis.opendocument.text"), { level: 0 }],
+      "content.xml": strToU8(content),
+    });
+    expect(odtToTypst(bytes)).toBe('say \\"hi\\"');
+  });
+});
+
+describe("modelToTypst — the mapping", () => {
+  test("R5: every wrapper, innermost first super, sub, strike, underline, emph, strong, highlight, text, link", () => {
+    const typ = inline({
+      text: "x",
+      superscript: true,
+      subscript: true,
+      strikethrough: true,
+      underline: true,
+      italic: true,
+      bold: true,
+      href: "https://e.x",
+      style: { highlightColor: "#ff0", fontColor: "#00f", fontSize: 12, fontFamily: "Serif" },
+    });
+    expect(typ).toBe(
+      '#link("https://e.x")[#text(fill: rgb("#00f"), size: 12pt, font: "Serif")[' +
+        '#highlight(fill: rgb("#ff0"))[#strong[#emph[#underline[#strike[#sub[#super[x]]]]]]]]]',
+    );
+  });
+
+  test('R22 (6), DS2-17: a hidden span between two texts lets them meet, and two spaces become #"  "', () => {
+    expect(inline({ text: "a " }, { text: "z", hidden: true }, { text: " b" })).toBe('a#"  "b');
+  });
+
+  test("construction.md part 4: a line-break span is a line break whatever else it carries", () => {
+    expect(inline({ text: "a" }, { text: "", lineBreak: true, bold: true }, { text: "b" })).toBe(
+      "a\\ b",
+    );
+  });
+
+  test.each([
+    ["insertion", "#underline[x]"],
+    ["deletion", "#strike[x]"],
+    ["format-change", "x"],
+  ] as const)("construction.md part 4: in changes mode a %s is written %s", (type, out) => {
+    expect(modelToTypst(doc([change(type, [para("x")])]), { trackedChanges: "changes" })).toBe(out);
+  });
+
+  test.each([["final"], ["original"], [undefined]] as const)(
+    "construction.md part 4: in mode %s a tracked change gives its blocks",
+    (mode) => {
+      const body = [change("insertion", [para("x"), para("y")])];
+      expect(modelToTypst(doc(body), { trackedChanges: mode })).toBe("x\n\ny");
+    },
+  );
+
+  test("R19 (3): a tracked change with no blocks is joined as an empty block", () => {
+    expect(modelToTypst(doc([para("A"), change("format-change", []), para("B")]))).toBe(
+      "A\n\n\n\nB",
+    );
+  });
+
+  test("DS2-53: a list in an insertion after a list is written #list(…)", () => {
+    const body: BodyNode[] = [list(false, "a"), change("insertion", [list(false, "b")])];
+    expect(modelToTypst(doc(body), { trackedChanges: "changes" })).toBe(
+      "- a\n\n#underline[#list([b])]",
+    );
+  });
+
+  test("R19 (3), DS2-30: a table with no rows between two paragraphs is joined as an empty block", () => {
+    expect(modelToTypst(doc([para("A"), table(), para("B")]))).toBe("A\n\n\n\nB");
+  });
+
+  test("DS2-54, R19 (3): a list with no items between two paragraphs is joined as an empty block", () => {
+    expect(modelToTypst(doc([para("A"), list(false), para("B")]))).toBe("A\n\n\n\nB");
+  });
+
+  test("DS2-55, line 8.9: a first row with a merged cell gives the count and no widths", () => {
+    const t = table(
+      row(
+        cell("A", { colSpan: 2, cellStyle: { columnWidth: "5cm" } }),
+        cell("B", { cellStyle: { columnWidth: "2cm" } }),
+      ),
+      row(cell("C"), cell("D"), cell("E")),
+    );
+    expect(modelToTypst(doc([t]))).toBe(
+      "#table(\n  columns: 3,\n  table.cell(colspan: 2)[A], [B], [C], [D], [E]\n)",
+    );
+  });
+
+  test("line 8.10: a cell's body of two paragraphs is written as two blocks", () => {
+    const t = table(row({ spans: [{ text: "ab" }], body: [para("a"), para("b")] }));
+    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: 1,\n  [a\n\nb]\n)");
+  });
+
+  test("R23: an item whose child list is empty is written as an item with no child", () => {
+    const l: BodyNode = {
+      kind: "list",
+      ordered: false,
+      items: [
+        { spans: [{ text: "a" }], children: { kind: "list", ordered: false, items: [] } },
+        { spans: [{ text: "b" }] },
+      ],
+    };
+    expect(modelToTypst(doc([l]))).toBe("- a\n- b");
+  });
+
+  test("R14: a note's blocks are joined inside its brackets", () => {
+    const note: InlineNode = {
+      kind: "note",
+      noteClass: "footnote",
+      id: "n",
+      citation: "1",
+      body: [para("a"), para("b")],
+    };
+    expect(inline({ text: "x" }, note)).toBe("x#footnote[a\n\nb]");
+  });
+
+  test("newline.chars (DS2-8): a section name holding U+2028 is left out of the comment", () => {
+    const s: SectionNode = { kind: "section", name: "a b", body: [para("x")] };
+    expect(modelToTypst(doc([s]))).toBe("// Section\nx");
+  });
+
+  test("DS2-8: a section name a line comment carries is written as it is", () => {
+    const s: SectionNode = { kind: "section", name: "Intro /* 1 */", body: [para("x")] };
+    expect(modelToTypst(doc([s]))).toBe("// Section: Intro /* 1 */\nx");
+  });
+
+  test("R19 (2): a section with no blocks, then a block, gives the comment and three newlines", () => {
+    const s: SectionNode = { kind: "section", name: "s", body: [] };
+    expect(modelToTypst(doc([s, para("x")]))).toBe("// Section: s\n\n\nx");
+  });
+
+  test("R15 (2): a section with no blocks at the end of the output has no newline after it", () => {
+    const s: SectionNode = { kind: "section", name: "s", body: [] };
+    expect(modelToTypst(doc([para("x"), s]))).toBe("x\n\n// Section: s");
+  });
+});
+
+// ============================================================
+// Properties (CLAUDE.md: length work adds property tests)
+// ============================================================
+
+/** An ODF length in pt, mm, cm or in, with or without a leading - (the length writer's condition, DS2-51). */
+const odfLength = fc
+  .tuple(
+    fc.boolean(),
+    fc.nat({ max: 99999 }),
+    fc.option(fc.array(fc.integer({ min: 0, max: 9 }), { minLength: 1, maxLength: 6 })),
+    fc.constantFrom("pt", "mm", "cm", "in"),
+  )
+  .map(
+    ([minus, int, frac, unit]) =>
+      `${minus ? "-" : ""}${int}${frac === null ? "" : `.${frac.join("")}`}${unit}`,
+  );
+
+describe("modelToTypst — properties", () => {
+  test("DS2-12, DS2-13, DS2-36: a page width, a margin and a column width in pt, mm, cm or in are written as handed", () => {
+    fc.assert(
+      fc.property(odfLength, (len) => {
+        expect(modelToTypst(doc([], { width: len, marginLeft: len }))).toBe(
+          `#set page(width: ${len}, margin: (left: ${len}))\n`,
+        );
+        const t = table(row(cell("x", { cellStyle: { columnWidth: len } })));
+        expect(modelToTypst(doc([t]))).toBe(`#table(\n  columns: (${len}),\n  [x]\n)`);
+      }),
+    );
+  });
+
+  test("DS2-8: an image's width and height in pt, mm, cm or in are written in the placeholder as handed", () => {
+    fc.assert(
+      fc.property(odfLength, odfLength, (w, h) => {
+        expect(inline({ kind: "image", data: "", name: "i", width: w, height: h })).toBe(
+          `/* [image: i ${w} × ${h}] */`,
+        );
+      }),
+    );
+  });
+
+  test("font-size.number, DS2-13: any finite font size is written as its text followed by pt", () => {
+    fc.assert(
+      fc.property(fc.double({ noNaN: true, noDefaultInfinity: true }), (n) => {
+        expect(inline({ text: "x", style: { fontSize: n } })).toBe(
+          `#text(size: ${String(n)}pt)[x]`,
+        );
+      }),
+    );
+  });
+
+  test("line 8.9: with no spans the column count is the length of the widest row", () => {
+    fc.assert(
+      fc.property(
+        fc
+          .array(fc.nat({ max: 5 }), { minLength: 1, maxLength: 6 })
+          .filter((ns) => Math.max(...ns) > 0),
+        (lengths) => {
+          const rows = lengths.map((n) => row(...Array.from({ length: n }, () => cell("x"))));
+          const cells = lengths.flatMap((n) => Array.from({ length: n }, () => "[x]")).join(", ");
+          expect(modelToTypst(doc([table(...rows)]))).toBe(
+            `#table(\n  columns: ${Math.max(...lengths)},\n  ${cells}\n)`,
+          );
+        },
+      ),
+    );
   });
 });

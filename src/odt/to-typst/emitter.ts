@@ -45,23 +45,34 @@
  * A leading = on any line is also escaped to prevent heading misinterpretation.
  */
 
+import { readOdt } from "../read/index.js";
 import type {
-  OdtDocumentModel,
   BodyNode,
-  InlineNode,
-  TextSpan,
-  SpanStyle,
-  ImageNode,
-  NoteNode,
-  BookmarkNode,
   FieldNode,
+  ImageNode,
+  InlineNode,
   ListNode,
+  OdtDocumentModel,
+  PageLayout,
+  ParagraphNode,
+  ReadOdtOptions,
+  TableCellNode,
   TableNode,
-  SectionNode,
+  TextSpan,
   TrackedChangeNode,
-} from "../read/types.js";
-import { readOdt } from "../read/parser.js";
-import type { ReadOdtOptions } from "../read/types.js";
+} from "../read/index.js";
+import { createOut, serialize, writePositiveInteger } from "./typst/index.js";
+import type {
+  Block,
+  Inline,
+  List,
+  SetPage,
+  Slot,
+  StyleName,
+  Table,
+  TableCell,
+  TypstDocument,
+} from "./typst/index.js";
 
 // ============================================================
 // Public options type
@@ -89,207 +100,268 @@ export interface TypstEmitOptions {
 }
 
 // ============================================================
-// Typst escaping
+// The mapping: model nodes to the Typst write engine's tree
 // ============================================================
+//
+// T4: DS2-1 — each function below returns nodes of the engine's tree and
+// builds no Typst text; a document value goes only into a typed slot, and the
+// serializer writes it through that slot's writer. R18 (3) — each slot names
+// where its value came from: the model type and the field's path in it, the
+// way the DOCX reader's warnings name an element and its attribute.
 
-/** Characters with special meaning in Typst markup mode. */
-const TYPST_ESCAPE_RE = /[\\*_#<@`~$[\]]/g;
-
-/**
- * Escape characters that carry special meaning in Typst markup mode.
- *
- * Each matched character is prefixed with a backslash. A leading = on any
- * line is also escaped so text content is never misinterpreted as a heading.
- */
-function escapeTypst(text: string): string {
-  return text.replace(TYPST_ESCAPE_RE, (ch) => `\\${ch}`).replace(/^=/gm, "\\=");
-}
-
-// ============================================================
-// Page setup
-// ============================================================
-
-/**
- * Emit a #set page(...) directive from a PageLayout.
- *
- * Returns an empty string when pageLayout is absent so the caller can
- * skip it without emitting a blank directive.
- */
-function emitPageSetup(model: OdtDocumentModel): string {
-  const layout = model.pageLayout;
-  if (layout === undefined) return "";
-
-  const parts: string[] = [];
-  if (layout.width !== undefined) parts.push(`width: ${layout.width}`);
-  if (layout.height !== undefined) parts.push(`height: ${layout.height}`);
-
-  const marginParts: string[] = [];
-  if (layout.marginTop !== undefined) marginParts.push(`top: ${layout.marginTop}`);
-  if (layout.marginBottom !== undefined) marginParts.push(`bottom: ${layout.marginBottom}`);
-  if (layout.marginLeft !== undefined) marginParts.push(`left: ${layout.marginLeft}`);
-  if (layout.marginRight !== undefined) marginParts.push(`right: ${layout.marginRight}`);
-  if (marginParts.length > 0) parts.push(`margin: (${marginParts.join(", ")})`);
-
-  if (parts.length === 0) return "";
-  return `#set page(${parts.join(", ")})`;
-}
-
-// ============================================================
-// Tier 2 — SpanStyle helper
-// ============================================================
-
-/**
- * Wrap Typst content with #text() and #highlight() calls for any SpanStyle
- * properties that have Typst equivalents.
- *
- * Applied after all semantic formatting (#underline, #strike, _italic_,
- * *bold*) so SpanStyle is the outermost wrapper below the hyperlink anchor.
- *
- * Properties without a clean Typst mapping (textTransform, fontVariant,
- * textShadow, letterSpacing) are intentionally omitted — they have no
- * standard built-in Typst equivalent and faking them would produce incorrect
- * output.
- */
-function applySpanStyle(style: SpanStyle, content: string): string {
-  let out = content;
-
-  // highlight() wraps first so #text() sits outside it
-  if (style.highlightColor !== undefined) {
-    out = `#highlight(fill: rgb("${style.highlightColor}"))[${out}]`;
-  }
-
-  const textArgs: string[] = [];
-  if (style.fontColor !== undefined) textArgs.push(`fill: rgb("${style.fontColor}")`);
-  if (style.fontSize !== undefined) textArgs.push(`size: ${style.fontSize}pt`);
-  if (style.fontFamily !== undefined) textArgs.push(`font: "${style.fontFamily}"`);
-  if (textArgs.length > 0) {
-    out = `#text(${textArgs.join(", ")})[${out}]`;
-  }
-
-  return out;
-}
-
-// ============================================================
-// Inline node renderers
-// ============================================================
-
-/**
- * Emit a TextSpan to a Typst markup string.
- *
- * Hidden spans (text:display="none") produce an empty string.
- * Hard line breaks produce a Typst forced line break: \
- *
- * Formatting nesting order (innermost first, outermost last):
- * superscript/subscript → strikethrough → underline → italic → bold
- * → SpanStyle → hyperlink anchor.
- */
-function emitTextSpan(span: TextSpan): string {
-  if (span.lineBreak) return "\\\n";
-  if (span.hidden) return "";
-
-  let out = escapeTypst(span.text);
-
-  if (span.superscript) out = `#super[${out}]`;
-  if (span.subscript) out = `#sub[${out}]`;
-  if (span.strikethrough) out = `#strike[${out}]`;
-  if (span.underline) out = `#underline[${out}]`;
-  if (span.italic) out = `_${out}_`;
-  if (span.bold) out = `*${out}*`;
-
-  if (span.style !== undefined) {
-    out = applySpanStyle(span.style, out);
-  }
-
-  if (span.href !== undefined) {
-    out = `#link("${span.href}")[${out}]`;
-  }
-
-  return out;
+/** A model value in a slot, or no slot when the model has no value. */
+function maybe<T>(value: T | undefined, where: string, field: string): Slot<T> | undefined {
+  return value === undefined ? undefined : { value, where, field };
 }
 
 /**
- * Emit an ImageNode as a comment placeholder.
- *
- * Typst does not support inline base64 image data without filesystem access.
- * The placeholder preserves the image's document position and carries its
- * name and dimensions so consumers can locate and substitute it.
- *
- * See module-level documentation for the recommended substitution workflow.
+ * A block that writes nothing and is joined like any other block, where the
+ * emitter wrote an empty string for one (T4: R19 (3)).
  */
-function emitImage(node: ImageNode): string {
-  const label = node.name ?? node.title ?? "image";
-  const dims =
-    node.width !== undefined && node.height !== undefined
-      ? ` ${node.width} \u00d7 ${node.height}`
-      : "";
-  return `/* [image: ${label}${dims}] */`;
+const EMPTY_BLOCK: Block = { kind: "paragraph", inlines: [] };
+
+// ─── The page ──────────────────────────────────────────────────────────
+
+/** The fields of PageLayout that are page geometry; orientation is not written. */
+const PAGE_FIELDS = [
+  "width",
+  "height",
+  "marginTop",
+  "marginBottom",
+  "marginLeft",
+  "marginRight",
+] as const;
+
+/** Each length as the model holds it (T4: DS2-12; rows length.page-size, length.page-margin). */
+function mapPage(layout: PageLayout): SetPage {
+  const page: { -readonly [K in keyof SetPage]: SetPage[K] } = {};
+  for (const field of PAGE_FIELDS) page[field] = maybe(layout[field], "PageLayout", field);
+  return page;
+}
+
+// ─── Blocks ────────────────────────────────────────────────────────────
+
+function mapBlocks(nodes: readonly BodyNode[], options?: TypstEmitOptions): Block[] {
+  return nodes.flatMap((node) => mapBlock(node, options));
 }
 
 /**
- * Emit a NoteNode as a Typst #footnote[].
+ * One model block as engine blocks. A tracked change shown without a wrapper
+ * gives its blocks in place, so this returns a list.
  *
- * Both footnote and endnote classes are emitted as #footnote[] — Typst does
- * not have a built-in endnote construct. Consumers that need distinct endnote
- * placement should post-process the .typ output.
+ * The switch is exhaustive (T4: DS2-4, LEAD-058): the `never` assignment in
+ * `default` makes a new BodyNode kind a compile error here, and a model built
+ * outside the type system throws naming the kind, as inline dispatch does
+ * (LEAD-044).
  */
-function emitNote(node: NoteNode, options?: TypstEmitOptions): string {
-  const body = emitBodyNodes(node.body, options);
-  return `#footnote[${body}]`;
-}
-
-/**
- * Emit a BookmarkNode as a Typst label.
- *
- * point and start positions emit <name> — Typst's label syntax for
- * cross-reference anchors. end positions produce no output (the span
- * has already been closed implicitly).
- */
-function emitBookmark(node: BookmarkNode): string {
-  if (node.position === "end") return "";
-  return `<${node.name}>`;
-}
-
-/**
- * Emit a FieldNode to a Typst string.
- *
- * pageNumber and pageCount are mapped to their Typst counter equivalents.
- * All other field types fall back to the stored evaluated value, which is
- * always present per the ODF spec.
- */
-function emitField(node: FieldNode): string {
-  switch (node.fieldType) {
-    case "pageNumber":
-      return "#counter(page).display()";
-    case "pageCount":
-      return "#counter(page).final().first()";
-    default:
-      return escapeTypst(node.value);
+function mapBlock(node: BodyNode, options?: TypstEmitOptions): Block[] {
+  switch (node.kind) {
+    case "paragraph":
+      return [mapParagraph(node, options)];
+    case "heading":
+      // T4: DS2-22, DS2-41, DS2-52 — the engine picks the form from the depth and the body.
+      return [
+        {
+          kind: "heading",
+          depth: { value: node.level, where: "HeadingNode", field: "level" },
+          inlines: mapInlines(node.spans, options),
+        },
+      ];
+    case "list":
+      return [mapList(node, options)];
+    case "table":
+      // T4: DS2-30, R19 (3) — a table with no rows writes nothing.
+      return [node.rows.length === 0 ? EMPTY_BLOCK : mapTable(node, options)];
+    case "section":
+      // T4: DS2-8, DS2-49 — the name goes to the line comment's slot.
+      return [
+        {
+          kind: "section",
+          name: maybe(node.name, "SectionNode", "name"),
+          blocks: mapBlocks(node.body, options),
+        },
+      ];
+    case "tracked-change":
+      return mapTrackedChange(node, options);
+    default: {
+      const unhandled: never = node;
+      throw new Error(
+        `modelToTypst: unknown BodyNode kind "${String((unhandled as { kind: unknown }).kind)}"`,
+      );
+    }
   }
 }
 
 /**
- * Dispatch an InlineNode to the appropriate emitter.
- *
- * TextSpan has no `kind` property; all other InlineNode types do.
- * This mirrors the narrowing pattern used in the HTML renderer.
- *
- * The switch is exhaustive over the remaining kinds (T4: LEAD-044): the
- * `never` assignment in `default` makes a new InlineNode kind a compile
- * error here. At runtime `default` is reached only by a model built outside
- * the type system, and throws naming the kind rather than emitting the node
- * as text or dropping it (T4: Scott, 2026-10-15, option B).
+ * T4: construction.md line 8.3 — justify is written #par(justify: true)[…];
+ * line 8.13 — any other alignment goes to the identifier writer as the model
+ * holds it, which writes the five words it knows and leaves out any other.
  */
-function emitInlineNode(node: InlineNode, options?: TypstEmitOptions): string {
-  if (!("kind" in node)) return emitTextSpan(node);
+function mapParagraph(node: ParagraphNode, options?: TypstEmitOptions): Block {
+  const inlines = mapInlines(node.spans, options);
+  const textAlign = node.paragraphStyle?.textAlign;
+  if (textAlign === undefined) return { kind: "paragraph", inlines };
+  if (textAlign === "justify") return { kind: "paragraph", wrap: { kind: "justify" }, inlines };
+  return {
+    kind: "paragraph",
+    wrap: {
+      kind: "align",
+      align: { value: textAlign, where: "ParagraphNode", field: "paragraphStyle.textAlign" },
+    },
+    inlines,
+  };
+}
+
+/** T4: DS2-23, DS2-34, DS2-42, DS2-43, DS2-53, DS2-54, R23 — the engine decides the form. */
+function mapList(node: ListNode, options?: TypstEmitOptions): List {
+  return {
+    kind: "list",
+    ordered: node.ordered,
+    items: node.items.map((item) => ({
+      inlines: mapInlines(item.spans, options),
+      ...(item.children !== undefined ? { children: mapList(item.children, options) } : {}),
+    })),
+  };
+}
+
+/**
+ * T4: construction.md part 4 — in "changes" mode an insertion is underlined
+ * and a deletion struck through; a format change, and a change in any other
+ * mode, gives its blocks with no wrapper, or the empty block when it has none
+ * (R19 (3)). Line 8.14 — any other changeType in "changes" mode throws,
+ * naming it (DS2-4's form).
+ */
+function mapTrackedChange(node: TrackedChangeNode, options?: TypstEmitOptions): Block[] {
+  const blocks = mapBlocks(node.body, options);
+  if (options?.trackedChanges === "changes") {
+    switch (node.changeType) {
+      case "insertion":
+        return [{ kind: "change", call: "underline", blocks }];
+      case "deletion":
+        return [{ kind: "change", call: "strike", blocks }];
+      case "format-change":
+        break;
+      default: {
+        const unhandled: never = node.changeType;
+        throw new Error(
+          `modelToTypst: unknown TrackedChangeNode changeType "${String(unhandled)}"`,
+        );
+      }
+    }
+  }
+  return blocks.length > 0 ? blocks : [EMPTY_BLOCK];
+}
+
+// ─── Tables ────────────────────────────────────────────────────────────
+
+/** A span the engine is handed: one above 1 (construction.md line 8.8). */
+function span(value: number | undefined, field: string): Slot<number> | undefined {
+  return value !== undefined && value > 1 ? { value, where: "TableCellNode", field } : undefined;
+}
+
+/**
+ * How many columns, or rows, a span covers: the integer the engine writes for
+ * it, else 1. T4: DS2-11 (DS1-21's principle) — a span left out counts as
+ * absent, and a cell with no span covers one column and one row. The writer is
+ * run here only to know what it writes; its text is discarded.
+ */
+function covered(value: Slot<number> | undefined): number {
+  if (value === undefined) return 1;
+  const out = createOut();
+  return writePositiveInteger(value.value, out).ok ? Number(out.text()) : 1;
+}
+
+/**
+ * T4: construction.md lines 8.8 to 8.10, DS2-24.
+ * - The column count is the widest row's: in each row, the columns each cell
+ *   covers, plus the columns that a row span from a row above still holds.
+ * - A cell's content is its body when the model has one, else its spans as
+ *   one paragraph.
+ * - The widths are handed only when the first row gives one cell for each
+ *   column: the model keeps no list of the table's columns, and the reader
+ *   puts a column's width on the cell that starts at that column. An entry is
+ *   undefined where that cell has no width; the engine writes 1fr there
+ *   (R22 (3)). Otherwise no width is handed, and none is recorded as lost
+ *   (DS2-55).
+ */
+function mapTable(node: TableNode, options?: TypstEmitOptions): Table {
+  const cells: TableCell[] = [];
+  /** held[r]: the columns of row r that row spans from rows above it hold. */
+  const held: number[] = [];
+  let columns = 0;
+  let firstRowFits = false;
+
+  node.rows.forEach((row, r) => {
+    let width = held[r] ?? 0;
+    let eachCoversOne = true;
+    for (const cell of row.cells) {
+      const colspan = span(cell.colSpan, "colSpan");
+      const rowspan = span(cell.rowSpan, "rowSpan");
+      const across = covered(colspan);
+      const last = Math.min(r + covered(rowspan), node.rows.length);
+      for (let below = r + 1; below < last; below++) held[below] = (held[below] ?? 0) + across;
+      width += across;
+      if (across !== 1) eachCoversOne = false;
+      cells.push({ colspan, rowspan, blocks: mapCellContent(cell, options) });
+    }
+    if (r === 0) firstRowFits = eachCoversOne;
+    columns = Math.max(columns, width);
+  });
+
+  const firstRow = node.rows[0].cells;
+  const widths =
+    firstRowFits && firstRow.length === columns
+      ? firstRow.map((cell) =>
+          maybe(cell.cellStyle?.columnWidth, "TableCellNode", "cellStyle.columnWidth"),
+        )
+      : undefined;
+  return {
+    kind: "table",
+    columns: { value: columns, where: "TableNode", field: "rows" },
+    widths,
+    cells,
+  };
+}
+
+function mapCellContent(cell: TableCellNode, options?: TypstEmitOptions): Block[] {
+  return cell.body !== undefined
+    ? mapBlocks(cell.body, options)
+    : [{ kind: "paragraph", inlines: mapInlines(cell.spans, options) }];
+}
+
+// ─── Inline nodes ──────────────────────────────────────────────────────
+
+function mapInlines(nodes: readonly InlineNode[], options?: TypstEmitOptions): Inline[] {
+  return nodes.flatMap((node) => mapInline(node, options));
+}
+
+/**
+ * One model inline node as engine inline nodes; a node that writes nothing
+ * gives none, so the text on its two sides meets (T4: R22 (6)).
+ *
+ * TextSpan has no `kind` property; all other InlineNode types do. The switch
+ * is exhaustive over the remaining kinds (T4: LEAD-044): the `never`
+ * assignment in `default` makes a new InlineNode kind a compile error here. At
+ * runtime `default` is reached only by a model built outside the type system,
+ * and throws naming the kind rather than emitting the node as text or dropping
+ * it (T4: Scott, 2026-10-15, option B).
+ */
+function mapInline(node: InlineNode, options?: TypstEmitOptions): Inline[] {
+  if (!("kind" in node)) return mapSpan(node);
   switch (node.kind) {
     case "image":
-      return emitImage(node);
+      return [mapImage(node)];
     case "note":
-      return emitNote(node, options);
+      // T4: construction.md part 4 — a footnote around the note's blocks; an endnote too.
+      return [{ kind: "footnote", blocks: mapBlocks(node.body, options) }];
     case "bookmark":
-      return emitBookmark(node);
+      // T4: DS2-21 — a point or a start is a label, an end writes nothing;
+      // construction.md line 8.12 is carried.
+      return node.position === "end"
+        ? []
+        : [{ kind: "label", name: { value: node.name, where: "BookmarkNode", field: "name" } }];
     case "field":
-      return emitField(node);
+      return [mapField(node)];
     default: {
       const unhandled: never = node;
       throw new Error(
@@ -299,167 +371,83 @@ function emitInlineNode(node: InlineNode, options?: TypstEmitOptions): string {
   }
 }
 
-/** Emit an array of InlineNode objects to a concatenated Typst string. */
-function emitSpans(spans: InlineNode[], options?: TypstEmitOptions): string {
-  return spans.map((n) => emitInlineNode(n, options)).join("");
-}
-
-// ============================================================
-// Block node renderers
-// ============================================================
+/** The calls around a span's text, innermost first, with the flag that asks for each (T4: R5; DS2-7). */
+const SPAN_CALLS: readonly (readonly [StyleName, keyof TextSpan])[] = [
+  ["super", "superscript"],
+  ["sub", "subscript"],
+  ["strike", "strikethrough"],
+  ["underline", "underline"],
+  ["emph", "italic"],
+  ["strong", "bold"],
+];
 
 /**
- * Map an ODF/CSS text-align value to the Typst alignment keyword.
- *
- * ODF spec values "start" and "end" are passed through — Typst supports them
- * natively for bidirectional text. "justify" maps to Typst's "justify" keyword.
+ * T4: R5 — the span's text wrapped, innermost first, in super, sub, strike,
+ * underline, emph and strong, then highlight, then text(fill, size, font),
+ * then link outermost. construction.md part 4 — a line break is a line break
+ * and nothing else (lines 8.5, 8.6); a hidden span gives no node.
  */
-function mapTextAlign(textAlign: string): string {
-  switch (textAlign) {
-    case "left":
-      return "left";
-    case "right":
-      return "right";
-    case "center":
-      return "center";
-    case "justify":
-      return "justify";
-    case "start":
-      return "start";
-    case "end":
-      return "end";
+function mapSpan(span: TextSpan): Inline[] {
+  if (span.lineBreak) return [{ kind: "linebreak" }];
+  if (span.hidden) return [];
+  let out: Inline = { kind: "text", value: span.text, where: "TextSpan", field: "text" };
+  for (const [name, flag] of SPAN_CALLS) {
+    if (span[flag]) out = { kind: "style", name, body: [out] };
+  }
+  const style = span.style;
+  if (style?.highlightColor !== undefined) {
+    out = {
+      kind: "highlight",
+      fill: { value: style.highlightColor, where: "TextSpan", field: "style.highlightColor" },
+      body: [out],
+    };
+  }
+  if (
+    style !== undefined &&
+    (style.fontColor !== undefined ||
+      style.fontSize !== undefined ||
+      style.fontFamily !== undefined)
+  ) {
+    out = {
+      kind: "text-style",
+      fill: maybe(style.fontColor, "TextSpan", "style.fontColor"),
+      size: maybe(style.fontSize, "TextSpan", "style.fontSize"),
+      // T4: construction.md line 8.11, carried — the reader's family list is one font name.
+      font: maybe(style.fontFamily, "TextSpan", "style.fontFamily"),
+      body: [out],
+    };
+  }
+  if (span.href !== undefined) {
+    out = {
+      kind: "link",
+      target: { value: span.href, where: "TextSpan", field: "href" },
+      body: [out],
+    };
+  }
+  return [out];
+}
+
+/** T4: DS2-8 — the placeholder, each value in the block comment's slot. */
+function mapImage(node: ImageNode): Inline {
+  return {
+    kind: "image",
+    name: maybe(node.name, "ImageNode", "name"),
+    title: maybe(node.title, "ImageNode", "title"),
+    width: maybe(node.width, "ImageNode", "width"),
+    height: maybe(node.height, "ImageNode", "height"),
+  };
+}
+
+/** T4: construction.md lines 8.1 and 8.2 for the page fields; any other field is its value as text. */
+function mapField(node: FieldNode): Inline {
+  switch (node.fieldType) {
+    case "pageNumber":
+      return { kind: "page-counter", form: "current" };
+    case "pageCount":
+      return { kind: "page-counter", form: "final" };
     default:
-      return "left";
+      return { kind: "text", value: node.value, where: "FieldNode", field: "value" };
   }
-}
-
-/**
- * Emit a ListNode to a Typst list string.
- *
- * Unordered items use the - marker; ordered items use +. Nested sub-lists
- * are indented with two spaces per level as required by the Typst parser.
- */
-function emitList(list: ListNode, options?: TypstEmitOptions, depth = 0): string {
-  const marker = list.ordered ? "+" : "-";
-  const indent = "  ".repeat(depth);
-  return list.items
-    .map((item) => {
-      const content = emitSpans(item.spans, options);
-      const nested =
-        item.children !== undefined ? "\n" + emitList(item.children, options, depth + 1) : "";
-      return `${indent}${marker} ${content}${nested}`;
-    })
-    .join("\n");
-}
-
-/**
- * Emit a TableNode as a Typst #table() call.
- *
- * Column widths are taken from the first row's CellStyle.columnWidth values
- * when present, producing a columns: (Xcm, Ycm, ...) tuple. When no widths
- * are available, columns: N (equal-width auto layout) is used instead.
- *
- * Cell content is emitted as Typst content blocks [...]. colspan and rowspan
- * are not yet expressible in standard Typst table syntax and are silently
- * ignored; the cell content is still emitted.
- */
-function emitTable(table: TableNode, options?: TypstEmitOptions): string {
-  if (table.rows.length === 0) return "";
-
-  const cols = table.rows[0].cells.length;
-  const firstRow = table.rows[0];
-  const colWidths = firstRow.cells.map((cell) => cell.cellStyle?.columnWidth);
-  const hasWidths = colWidths.some((w) => w !== undefined);
-
-  const columnsArg = hasWidths
-    ? `columns: (${colWidths.map((w) => w ?? "1fr").join(", ")})`
-    : `columns: ${cols}`;
-
-  const cells = table.rows
-    .flatMap((row) => row.cells.map((cell) => `[${emitSpans(cell.spans, options)}]`))
-    .join(", ");
-
-  return `#table(\n  ${columnsArg},\n  ${cells}\n)`;
-}
-
-/**
- * Emit a SectionNode as a Typst comment header followed by its body content.
- *
- * Typst has no built-in section construct. The name is preserved as a comment
- * so consumers can identify section boundaries in the .typ output.
- */
-function emitSection(node: SectionNode, options?: TypstEmitOptions): string {
-  const header = node.name !== undefined ? `// Section: ${node.name}` : "// Section";
-  const body = emitBodyNodes(node.body, options);
-  return `${header}\n${body}`;
-}
-
-/**
- * Emit a TrackedChangeNode.
- *
- * When TypstEmitOptions.trackedChanges is "changes":
- *  insertion     → #underline[body]
- *  deletion      → #strike[body]
- *  format-change → body content only (no formatting wrapper; style changed,
- *                  not content)
- *
- * In other modes ("final", "original") the parser does not emit
- * TrackedChangeNode values. If one is encountered anyway (e.g. the consumer
- * constructed the model manually), it is rendered transparently as its body
- * content with no annotation wrapper — matching the HTML renderer's behavior.
- */
-function emitTrackedChange(node: TrackedChangeNode, options?: TypstEmitOptions): string {
-  const body = emitBodyNodes(node.body, options);
-
-  if (options?.trackedChanges !== "changes") {
-    return body;
-  }
-
-  switch (node.changeType) {
-    case "insertion":
-      return `#underline[${body}]`;
-    case "deletion":
-      return `#strike[${body}]`;
-    case "format-change":
-      return body;
-  }
-}
-
-/** Emit a single BodyNode to a Typst markup string. */
-function emitBodyNode(node: BodyNode, options?: TypstEmitOptions): string {
-  switch (node.kind) {
-    case "paragraph": {
-      const content = emitSpans(node.spans, options);
-      if (node.paragraphStyle?.textAlign !== undefined) {
-        const align = mapTextAlign(node.paragraphStyle.textAlign);
-        return `#align(${align})[${content}]`;
-      }
-      return content;
-    }
-    case "heading": {
-      const prefix = "=".repeat(node.level);
-      const content = emitSpans(node.spans, options);
-      return `${prefix} ${content}`;
-    }
-    case "list":
-      return emitList(node, options);
-    case "table":
-      return emitTable(node, options);
-    case "section":
-      return emitSection(node, options);
-    case "tracked-change":
-      return emitTrackedChange(node, options);
-  }
-}
-
-/**
- * Emit an array of BodyNode objects separated by blank lines.
- *
- * Blank-line separation is the standard Typst paragraph delimiter and
- * ensures distinct blocks do not run together in the output.
- */
-function emitBodyNodes(body: BodyNode[], options?: TypstEmitOptions): string {
-  return body.map((n) => emitBodyNode(n, options)).join("\n\n");
 }
 
 // ============================================================
@@ -492,15 +480,13 @@ function emitBodyNodes(body: BodyNode[], options?: TypstEmitOptions): string {
  * ```
  */
 export function modelToTypst(model: OdtDocumentModel, options?: TypstEmitOptions): string {
-  const sections: string[] = [];
-
-  const pageSetup = emitPageSetup(model);
-  if (pageSetup) sections.push(pageSetup);
-
-  const body = emitBodyNodes(model.body, options);
-  if (body) sections.push(body);
-
-  return sections.join("\n\n");
+  const tree: TypstDocument = {
+    setPage: model.pageLayout !== undefined ? mapPage(model.pageLayout) : undefined,
+    blocks: mapBlocks(model.body, options),
+  };
+  // T4: DS2-3 — the engine collects every value it leaves out; publishing that
+  // list waits for the warnings channel (LEAD-070), so the text alone is returned.
+  return serialize(tree).text;
 }
 
 /**
