@@ -26,5 +26,5 @@
  */
 export { VERSION } from "../version.js";
 
-export { modelToTypst, odtToTypst } from "../odt/to-typst/emitter.js";
-export type { TypstEmitOptions } from "../odt/to-typst/emitter.js";
+export { modelToTypst, odtToTypst } from "../odt/to-typst/index.js";
+export type { TypstEmitOptions } from "../odt/to-typst/index.js";
