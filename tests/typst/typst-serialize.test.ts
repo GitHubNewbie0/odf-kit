@@ -160,6 +160,54 @@ describe("#set page (R9, R15 (2), R19 (4))", () => {
   });
 });
 
+describe("a length or a font size over the bound (DS2-60; length.number, font-size.number)", () => {
+  // T4: DS2-60 — more than 30 digits before the point, or a size of 10^30 or
+  // more, is left out and recorded (DS2-11); R18 (3) — the loss names the row.
+  const OVER = "1" + "0".repeat(30) + "in";
+
+  it("DS2-60: a page width and a margin over the bound are left out and recorded; the rest is written", () => {
+    const r = serialize({
+      setPage: {
+        width: at(OVER, "width"),
+        height: at("29.7cm", "height"),
+        marginTop: at(OVER, "marginTop"),
+        marginLeft: at("2cm", "marginLeft"),
+      },
+      blocks: [p("X")],
+    });
+    expect(r.text).toBe("#set page(height: 29.7cm, margin: (left: 2cm))\n\nX");
+    expect(r.losses).toEqual([
+      { where: W, field: "width", rule: "length.number" },
+      { where: W, field: "marginTop", rule: "length.number" },
+    ]);
+  });
+
+  it("DS2-60, R22 (3): a column width over the bound is left out and recorded; its column gets 1fr", () => {
+    const r = serialize(
+      doc({
+        kind: "table",
+        columns: at(2, "columns"),
+        widths: [at(OVER, "columnWidth"), at("2cm", "columnWidth")],
+        cells: [cell(p("a")), cell(p("b"))],
+      }),
+    );
+    expect(r.text).toBe("#table(\n  columns: (1fr, 2cm),\n  [a], [b]\n)");
+    expect(r.losses).toEqual([{ where: W, field: "columnWidth", rule: "length.number" }]);
+  });
+
+  it("DS2-60, DS2-11: a font size of 10^30 is left out and recorded; #text keeps its other argument", () => {
+    const sized: Inline = {
+      kind: "text-style",
+      size: at(1e30, "fontSize"),
+      font: at("Serif", "fontFamily"),
+      body: ins(["x"]),
+    };
+    const r = serialize(doc(p(sized)));
+    expect(r.text).toBe('#text(font: "Serif")[x]');
+    expect(r.losses).toEqual([{ where: W, field: "fontSize", rule: "font-size.number" }]);
+  });
+});
+
 // ─── The loss list ─────────────────────────────────────────────────────
 
 describe("the loss list (DS2-3, DS2-11, R18 (3))", () => {

@@ -4,7 +4,7 @@
     "file": "typst-syntax.json",
     "extractor": {
       "name": "tools/extract-typst-syntax.mjs",
-      "version": "1.8.0"
+      "version": "1.9.0"
     },
     "authority": {
       "format": "Typst",
@@ -94,8 +94,18 @@
       },
       {
         "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-layout/src/flow/distribute.rs",
+        "sha256": "5224127ff91b9ac95e04d4e6753f6bf2cf63905202806140d94e240f9810f6fa"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-layout/src/flow/mod.rs",
         "sha256": "0bfbbf95bf5754970aa52da8e4742346d161fec4c4e2d02a28d7f07a2504d246"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-layout/src/grid/layouter.rs",
+        "sha256": "940ecc9e8fe121caed3e6d23fab64428d252d9c6c9e56a54f3d51ee680a07e2c"
       },
       {
         "root": "spec/typst/v0.15.1/",
@@ -104,8 +114,18 @@
       },
       {
         "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-layout/src/inline/line.rs",
+        "sha256": "50dc90c03b9b8f97b299393a96b9602f4f362f517e1b7e3288e7e63957665b45"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-layout/src/inline/mod.rs",
         "sha256": "29d34c3cf492136b22f8e5508e8c7d831944281ed235ce0fd0f9a2a35c3e0da4"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-layout/src/inline/shaping.rs",
+        "sha256": "9e1800b0d0346232bd87fec01e32e1e583f123d56429d1ac696cea533fa1ea67"
       },
       {
         "root": "spec/typst/v0.15.1/",
@@ -176,6 +196,11 @@
         "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-library/src/layout/container.rs",
         "sha256": "2d54e80ab0ba82c7c3ab2352a0d03ebfeb38df4cd4136a9de7f692342fb76a4d"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-library/src/layout/frame.rs",
+        "sha256": "1c95ed7c49dc2144b0ece409823d2af8dc4bd769e6844bbe2ff49e39abf6980f"
       },
       {
         "root": "spec/typst/v0.15.1/",
@@ -259,6 +284,16 @@
       },
       {
         "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-pdf/src/convert.rs",
+        "sha256": "56e2977437d01f717f949dd5e8f22472fd4ec072dae4f809d695ddcd78c489c3"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-pdf/src/util.rs",
+        "sha256": "7a8f4b54c312c5f9e39fd9f0058aee518108aad87c5f1485202bf56e30ab474f"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-realize/src/lib.rs",
         "sha256": "9444a4ac99bb5f4ef58b5163d5fcde2614d29d825a267fbcb02c0fe311b533c9"
       },
@@ -286,6 +321,11 @@
         "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-syntax/src/parser.rs",
         "sha256": "c159fdee999c16fd34d1500a2a459268d05f2ad07f8896a1ac50e8548ed3fb4d"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-utils/src/scalar.rs",
+        "sha256": "e3b7bcf23af0ae7fedd312c74fa21b0a65cc14f1cfd62bec556155f75c902891"
       },
       {
         "root": "spec/typst/v0.15.1/",
@@ -624,9 +664,9 @@
         "9",
         "."
       ],
-      "when": "the number of a length: ASCII digits, with a . and more ASCII digits only when the . is not followed by another . or by an identifier start (lexer.rs:976-992), or a . followed by ASCII digits (857, 984-985); an e or E starts an exponent unless the next two characters are em (995-999)",
-      "writerWhen": "ODF's number: ASCII digits with an optional . and ASCII digits after it, which may be none, or a . and ASCII digits; no exponent",
-      "choice": "DS2-11; DS2-51",
+      "when": "the number of a length: ASCII digits, with a . and more ASCII digits only when the . is not followed by another . or by an identifier start (lexer.rs:976-992), or a . followed by ASCII digits (857, 984-985); an e or E starts an exponent unless the next two characters are em (995-999); the length is stored as its number times a raw scale, 127 for pt, 360 for mm, 3600 for cm and 9144 for in (abs.rs:31-32, 265-273; value.rs:100-106), in a 64-bit float that keeps an infinite value (typst-utils scalar.rs:24-31); a frame whose size is not finite fails an assertion, which ends the process (typst-library frame.rs:38-39, 52-53), and the frames made for a line of text and for a region of the flow take their size from the line and the region (typst-layout inline/line.rs:615-616; flow/distribute.rs:556-559); a region of infinite width that is to expand is the error \"cannot expand into infinite width\" (flow/mod.rs:124-125), and a grid lays its cells out in regions that expand across (grid/layouter.rs:249-250); in PDF export a page's width and height are converted to a 32-bit float (typst-pdf convert.rs:107-116; util.rs:117-121), and what the PDF library does with a value that float does not hold is not among the texts at the pin",
+      "writerWhen": "ODF's number: ASCII digits with an optional . and ASCII digits after it, which may be none, or a . and ASCII digits; no exponent; at most 30 digits before the decimal point, leading zeros among them, in the number as written, which for pc and px is core's form",
+      "choice": "DS2-11; DS2-51; DS2-60",
       "effect": "one number token; Typst reads the number before the unit into a 64-bit float (ast.rs:1379-1404)",
       "writer": "as-is",
       "source": [
@@ -647,6 +687,78 @@
           "file": "crates/typst-syntax/src/ast.rs",
           "lines": "1379-1404",
           "sha256": "c7ebfbe5f3c11a237c0be09b24cc8e06a126eb8491ff97d9671daff312149eda"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/abs.rs",
+          "lines": "31-32",
+          "sha256": "a0fca2e90c399afbef2ff9e1ae75b6dde65380abd4851a0809a111901e5fd069"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/abs.rs",
+          "lines": "265-273",
+          "sha256": "2db40156bb4559342088e3c969d629a10b2c4a771c67bf9e9b49d53bb9dfd646"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/foundations/value.rs",
+          "lines": "100-106",
+          "sha256": "571f181191b1806575727e90fa25e1586467a85df052ccbcfd2beaaa3b8bfd3b"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-utils/src/scalar.rs",
+          "lines": "24-31",
+          "sha256": "89e0d35011bc51eb373df565ee26267fc0f2c047a928ca9dd9fd9f0acd6ea1f8"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/frame.rs",
+          "lines": "38-39",
+          "sha256": "1606b1cc08fef0349f3aa456a5e8bd8793dbb0c5c293c55c435b6d5339dbfba7"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/frame.rs",
+          "lines": "52-53",
+          "sha256": "9568094e771c729df5f1e757458277856d5c032d14e5c7c90fbb3a4e595408eb"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/inline/line.rs",
+          "lines": "615-616",
+          "sha256": "073d1889b91f77462351cf669e38a8cf96a72bc7a3c3d90d9b5c5f7ab6d0ecc0"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/flow/distribute.rs",
+          "lines": "556-559",
+          "sha256": "6f942e4c1f1fcd93f983fa946f27592331708537234661ad8215d16dd9f85280"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/flow/mod.rs",
+          "lines": "124-125",
+          "sha256": "3052408c26df5cda7173c737d43206ec472006a0e109c412274f35c63dbcc6f3"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/grid/layouter.rs",
+          "lines": "249-250",
+          "sha256": "180bce8326290a9a77063c4f9dbaa0984c30ebc1611f882162d1a8ac799aa853"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-pdf/src/convert.rs",
+          "lines": "107-116",
+          "sha256": "3f22be3585ad35f5d27ce1b305531ee9f57349509bc81d64981f6c6d456e134f"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-pdf/src/util.rs",
+          "lines": "117-121",
+          "sha256": "8488ff8b6e8e99644ee3979a468064e4cb652ab9312b5be46577a9b6537c4bc0"
         }
       ],
       "kind": "T3"
@@ -978,7 +1090,9 @@
         "+",
         "-"
       ],
-      "when": "the number of a size: ASCII digits, an optional . with ASCII digits, and an optional exponent, e or E with an optional + or - and ASCII digits; e starts no exponent when the next two characters are em (lexer.rs:976-999)",
+      "when": "the number of a size: ASCII digits, an optional . with ASCII digits, and an optional exponent, e or E with an optional + or - and ASCII digits; e starts no exponent when the next two characters are em (lexer.rs:976-999); the size is a length in pt, stored as the number times pt's raw scale, 127 (value.rs:100-106; abs.rs:31-32, 265-273); each glyph of a run of text takes the text's size (typst-layout inline/shaping.rs:1098), the run is as wide as the sum of each glyph's advance at its size (468-469), a sum that is not checked (abs.rs:224-226), and the frame made for the run asserts that its size is finite (shaping.rs:332-336; typst-library frame.rs:38-39, 52-53), so a run whose width is not finite ends the process",
+      "writerWhen": "a number of the form of when, whose value without its sign is below 10^30",
+      "choice": "DS2-60",
       "effect": "one number token, read with the suffix that directly follows it (lexer.rs:1003)",
       "writer": "as-is",
       "source": [
@@ -993,6 +1107,60 @@
           "file": "crates/typst-syntax/src/lexer.rs",
           "lines": "1003",
           "sha256": "011908ea9eb2de1a2a0b3ec2e46ef5b3e85ce61803e4778cd166ee9337c2e3f1"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/foundations/value.rs",
+          "lines": "100-106",
+          "sha256": "571f181191b1806575727e90fa25e1586467a85df052ccbcfd2beaaa3b8bfd3b"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/abs.rs",
+          "lines": "31-32",
+          "sha256": "a0fca2e90c399afbef2ff9e1ae75b6dde65380abd4851a0809a111901e5fd069"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/abs.rs",
+          "lines": "265-273",
+          "sha256": "2db40156bb4559342088e3c969d629a10b2c4a771c67bf9e9b49d53bb9dfd646"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/inline/shaping.rs",
+          "lines": "1098",
+          "sha256": "3abd206582a417c5c8b3c08d2657c8081c1c34e54222dd4d526cd2809fe4ee55"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/inline/shaping.rs",
+          "lines": "468-469",
+          "sha256": "1e4b362d6d390f91fd5dfc205cf0c3ea80ed54f569ccaf9cd08c01c4dd8fb8ae"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/abs.rs",
+          "lines": "224-226",
+          "sha256": "db163f0bb052fe675acea2551c76b142ce230c5f2526635689885e160556195a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/inline/shaping.rs",
+          "lines": "332-336",
+          "sha256": "22d8671bd3936608a7cb5c261d765a59c9a8cec6a7b42088db574abb1957c64f"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/frame.rs",
+          "lines": "38-39",
+          "sha256": "1606b1cc08fef0349f3aa456a5e8bd8793dbb0c5c293c55c435b6d5339dbfba7"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/frame.rs",
+          "lines": "52-53",
+          "sha256": "9568094e771c729df5f1e757458277856d5c032d14e5c7c90fbb3a4e595408eb"
         }
       ],
       "kind": "T3"

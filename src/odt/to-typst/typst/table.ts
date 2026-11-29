@@ -77,7 +77,7 @@ export const ENGINE_RULES = {
     chars: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "."],
     writer: "as-is",
     condition:
-      "ODF's number: ASCII digits with an optional . and ASCII digits after it, which may be none, or a . and ASCII digits; no exponent",
+      "ODF's number: ASCII digits with an optional . and ASCII digits after it, which may be none, or a . and ASCII digits; no exponent; at most 30 digits before the decimal point, leading zeros among them, in the number as written, which for pc and px is core's form",
   },
   "length.trailing-dot": {
     context: "bare-length",
@@ -126,8 +126,7 @@ export const ENGINE_RULES = {
     context: "font-size",
     chars: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "e", "E", "+", "-"],
     writer: "as-is",
-    condition:
-      "the number of a size: ASCII digits, an optional . with ASCII digits, and an optional exponent, e or E with an optional + or - and ASCII digits; e starts no exponent when the next two characters are em (lexer.rs:976-999)",
+    condition: "a number of the form of when, whose value without its sign is below 10^30",
   },
   "font-size.sign": {
     context: "font-size",
@@ -452,6 +451,12 @@ export const WRITTEN_UNITS: ReadonlySet<string> = new Set(["pt", "mm", "cm", "in
 
 /** The ODF units Typst lacks, written in core's canonical form (row length.other-suffix's writerWhen; DS2-44). */
 export const OTHER_FORM_UNITS: ReadonlySet<string> = new Set(["pc", "px"]);
+
+/** The most digits before the decimal point a length is written with (row length.number's writerWhen; DS2-60). */
+export const MAX_LENGTH_INTEGER_DIGITS = 30;
+
+/** A font size is written only below 10 to this power, without its sign (row font-size.number's writerWhen; DS2-60). */
+export const FONT_SIZE_LIMIT_EXPONENT = 30n;
 
 /** The highest integer the positive-integer writer writes, 2^32 − 1 (row integer.decimal's writerWhen; DS2-40). */
 export const MAX_POSITIVE_INTEGER = 2n ** 32n - 1n;

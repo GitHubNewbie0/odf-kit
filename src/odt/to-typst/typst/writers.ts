@@ -17,7 +17,9 @@ import {
   ALWAYS_ESCAPED,
   COMMENT_DELIMITERS,
   ENGINE_RULES,
+  FONT_SIZE_LIMIT_EXPONENT,
   MAX_I64,
+  MAX_LENGTH_INTEGER_DIGITS,
   MAX_LINK_TARGET_BYTES,
   MAX_MARKER_DEPTH,
   MAX_POSITIVE_INTEGER,
@@ -124,13 +126,18 @@ const LENGTH_SIGNS: ReadonlySet<string> = new Set(ENGINE_RULES["length.sign"].ch
  */
 const isIdStartAscii = (c: string | undefined): boolean => isAsciiLetter(c) || c === "_";
 
+/** The digits before the decimal point of a length's text, leading zeros among them (T4: DS2-60). */
+const digitsBeforePoint = (text: string): number => /^-?([0-9]*)/.exec(text)![1].length;
+
 /**
  * A length, written as handed when it is an ODF length in pt, mm, cm or in,
  * with or without a leading - (DS2-11, DS2-13, DS2-36); in core's canonical
  * form when its unit is pc or px (DS2-44), left out when core cannot take it
- * (DS2-47). A text left out names the first row it fails, read left to right:
- * a sign, then the number as length.number's when gives it, then the run of
- * letters, digits and % after it, then what is left (DS2-51).
+ * (DS2-47). A number with more than 30 digits before the point is left out,
+ * counted in what would be written, so in core's form for pc and px (DS2-60).
+ * A text left out names the first row it fails, read left to right: a sign,
+ * then the number as length.number's when gives it, then the run of letters,
+ * digits and % after it, then what is left (DS2-51).
  */
 export function writeLength(value: unknown, out: Out): WriteResult {
   const handed = asText(value);
@@ -168,6 +175,10 @@ export function writeLength(value: unknown, out: Out): WriteResult {
   const suffix = text.slice(suffixStart, i);
   const rest = text.slice(i);
 
+  // T4: DS2-60 — the bound, on the number as handed unless core gives it another form.
+  if (!OTHER_FORM_UNITS.has(suffix) && digitsBeforePoint(text) > MAX_LENGTH_INTEGER_DIGITS)
+    return refuse("length.number");
+
   if (WRITTEN_UNITS.has(suffix)) {
     if (rest !== "") return refuse("length.unit-suffix");
     out.write(text);
@@ -177,7 +188,10 @@ export function writeLength(value: unknown, out: Out): WriteResult {
     if (rest !== "") return refuse("length.other-suffix");
     const held = parseOdfValue(text);
     if (held === undefined || held.kind !== "length") return refuse("length.other-suffix");
-    out.write(canonicalForm(held));
+    // Core writes a plain decimal, with no exponent (core/length.ts, placeDecimal).
+    const written = canonicalForm(held);
+    if (digitsBeforePoint(written) > MAX_LENGTH_INTEGER_DIGITS) return refuse("length.number");
+    out.write(written);
     return OK;
   }
   if (suffix === "" || TYPST_UNITS.has(suffix)) return refuse("length.unit-suffix");
@@ -189,19 +203,37 @@ export function writeLength(value: unknown, out: Out): WriteResult {
 /** T3: font-size.sign — the characters Typst takes as a sign; the writer takes only SIGN. */
 const FONT_SIZE_SIGNS: ReadonlySet<string> = new Set(ENGINE_RULES["font-size.sign"].chars);
 
-/** T4: DS2-11 (construction.md 5.3) — String(n) of a finite number, a leading - allowed (DS2-13). */
-const FONT_SIZE = /^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$/;
+/**
+ * T4: DS2-11 (construction.md 5.3) — String(n) of a finite number, a leading -
+ * allowed (DS2-13): its integer digits, its fraction digits and its exponent.
+ */
+const FONT_SIZE = /^-?([0-9]+)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$/;
 
 /**
- * A font size, written as its text followed by pt. A text left out names the
- * first row it fails, sign then number, as DS2-51 reads a length.
+ * The power of ten of a size's first digit that is not zero, read exactly from
+ * its text, or undefined for zero: the size without its sign is then at least
+ * 10^e and below 10^(e+1).
+ */
+function decimalExponent(int: string, fraction: string, exponent: string): bigint | undefined {
+  const first = Array.from(int + fraction).findIndex((d) => d !== "0");
+  if (first < 0) return undefined;
+  return BigInt(int.length - 1 - first) + BigInt(exponent);
+}
+
+/**
+ * A font size, written as its text followed by pt when its value without its
+ * sign is below 10^30 (DS2-60). A text left out names the first row it fails,
+ * sign then number, as DS2-51 reads a length.
  */
 export function writeFontSize(value: unknown, out: Out): WriteResult {
   const text = asText(value);
   const first = text[0];
   if (first !== undefined && FONT_SIZE_SIGNS.has(first) && first !== SIGN)
     return refuse("font-size.sign");
-  if (!FONT_SIZE.test(text)) return refuse("font-size.not-a-number");
+  const m = FONT_SIZE.exec(text);
+  if (m === null) return refuse("font-size.not-a-number");
+  const e = decimalExponent(m[1], m[2] ?? "", m[3] ?? "0");
+  if (e !== undefined && e >= FONT_SIZE_LIMIT_EXPONENT) return refuse("font-size.number");
   out.write(`${text}pt`);
   return OK;
 }

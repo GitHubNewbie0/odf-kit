@@ -1096,10 +1096,11 @@ describe("bare length: the writer's condition on each row (DS2-11, DS2-51)", () 
   // and wider (R12).
   it.each([
     ["length.sign", "a leading - or no sign; U+2212 is left out", "DS2-11; DS2-13; DS2-51"],
+    // T4: DS2-60 adds the bound of 30 digits before the point, and its ruling to the choice.
     [
       "length.number",
-      "ODF's number: ASCII digits with an optional . and ASCII digits after it, which may be none, or a . and ASCII digits; no exponent",
-      "DS2-11; DS2-51",
+      "ODF's number: ASCII digits with an optional . and ASCII digits after it, which may be none, or a . and ASCII digits; no exponent; at most 30 digits before the decimal point, leading zeros among them, in the number as written, which for pc and px is core's form",
+      "DS2-11; DS2-51; DS2-60",
     ],
     ["length.unit-suffix", "pt, mm, cm or in, with nothing after it", "DS2-11; DS2-51"],
     [
@@ -1117,14 +1118,12 @@ describe("bare length: the writer's condition on each row (DS2-11, DS2-51)", () 
   });
 
   // T4: DS2-51 — no row's when changes: each still states Typst's condition.
+  // DS2-60 then adds to length.number's when what the lines on the bound say;
+  // that row is checked in the part on DS2-60.
   it.each([
     [
       "length.sign",
       "before the number: a token of its own (lexer.rs:883), read inside an argument list as a unary operator (parser.rs:610-621)",
-    ],
-    [
-      "length.number",
-      "the number of a length: ASCII digits, with a . and more ASCII digits only when the . is not followed by another . or by an identifier start (lexer.rs:976-992), or a . followed by ASCII digits (857, 984-985); an e or E starts an exponent unless the next two characters are em (995-999)",
     ],
     [
       "length.unit-suffix",
@@ -1175,6 +1174,77 @@ describe("bare length: the writer's condition on each row (DS2-11, DS2-51)", () 
     expect(r.when).toBe(
       "before the number: a token of its own (lexer.rs:883), read inside an argument list as a unary operator (parser.rs:610-621)",
     );
+  });
+});
+
+describe("bare length and font size: the bound (DS2-60)", () => {
+  const ABS = LIB + "layout/abs.rs";
+  const FRAME = LIB + "layout/frame.rs";
+  const SCALAR = "crates/typst-utils/src/scalar.rs";
+  const SHAPING = "crates/typst-layout/src/inline/shaping.rs";
+  const LINE = "crates/typst-layout/src/inline/line.rs";
+  const DISTRIBUTE = "crates/typst-layout/src/flow/distribute.rs";
+  const LAYOUTER = "crates/typst-layout/src/grid/layouter.rs";
+  const PDF_CONVERT = "crates/typst-pdf/src/convert.rs";
+  const PDF_UTIL = "crates/typst-pdf/src/util.rs";
+
+  // T4: DS2-51 — Typst's condition on the number, as it stood, comes first.
+  it("DS2-51, DS2-60: length.number's when keeps Typst's condition on the number, then says what the bound's lines say", () => {
+    const r = row("length.number");
+    expect(
+      r.when.startsWith(
+        "the number of a length: ASCII digits, with a . and more ASCII digits only when the . is not followed by another . or by an identifier start (lexer.rs:976-992), or a . followed by ASCII digits (857, 984-985); an e or E starts an exponent unless the next two characters are em (995-999); ",
+      ),
+    ).toBe(true);
+    for (const part of [
+      /raw scale, 127 for pt, 360 for mm, 3600 for cm and 9144 for in/,
+      /64-bit float that keeps an infinite value/,
+      /a frame whose size is not finite fails an assertion, which ends the process/,
+      /cannot expand into infinite width/,
+      /in PDF export a page's width and height are converted to a 32-bit float/,
+      /not among the texts at the pin/,
+    ])
+      expect(r.when).toMatch(part);
+  });
+
+  // T3: abs.rs:31-32, 265-273 — the raw scale; scalar.rs:24-31 — infinity is kept;
+  // frame.rs:38-39 — the assertion; the margins' and the columns' lines; the PDF conversion.
+  it("DS2-60: length.number cites the lines on the scale, the frame, the margins, the columns and PDF export", () => {
+    const r = row("length.number");
+    expect(cites(r, ABS, 31, 32)).toBe(true);
+    expect(cites(r, ABS, 265, 273)).toBe(true);
+    expect(cites(r, SCALAR, 24, 31)).toBe(true);
+    expect(cites(r, FRAME, 38, 39)).toBe(true);
+    expect(cites(r, LINE, 615, 616)).toBe(true);
+    expect(cites(r, DISTRIBUTE, 556, 559)).toBe(true);
+    expect(cites(r, FLOW, 124, 125)).toBe(true);
+    expect(cites(r, LAYOUTER, 249, 250)).toBe(true);
+    expect(cites(r, PDF_CONVERT, 107, 116)).toBe(true);
+    expect(cites(r, PDF_UTIL, 117, 121)).toBe(true);
+  });
+
+  it("DS2-60: font-size.number has writerWhen its value without its sign below 10^30, choice DS2-60", () => {
+    const r = row("font-size.number");
+    expect(r.writerWhen).toBe(
+      "a number of the form of when, whose value without its sign is below 10^30",
+    );
+    expect(r.choice).toBe("DS2-60");
+  });
+
+  // T3: shaping.rs:468-469 — a run's width is the sum of its glyphs' advances at
+  // their size; abs.rs:224-226 — the sum is not checked; shaping.rs:332-336 and
+  // frame.rs:38-39 — the run's frame asserts a finite size.
+  it("DS2-60: font-size.number's when says how a size reaches the frame's assertion, and cites the lines", () => {
+    const r = row("font-size.number");
+    expect(r.when).toMatch(/sum of each glyph's advance at its size/);
+    expect(r.when).toMatch(/a sum that is not checked/);
+    expect(r.when).toMatch(/ends the process/);
+    expect(cites(r, ABS, 31, 32)).toBe(true);
+    expect(cites(r, ABS, 224, 226)).toBe(true);
+    expect(cites(r, SHAPING, 468, 469)).toBe(true);
+    expect(cites(r, SHAPING, 1098)).toBe(true);
+    expect(cites(r, SHAPING, 332, 336)).toBe(true);
+    expect(cites(r, FRAME, 38, 39)).toBe(true);
   });
 });
 

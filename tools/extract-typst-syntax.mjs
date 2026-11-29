@@ -45,7 +45,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T4: bump on any change that alters the generated output.
-const EXTRACTOR_VERSION = "1.8.0";
+const EXTRACTOR_VERSION = "1.9.0";
 const EXTRACTOR_NAME = "tools/extract-typst-syntax.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -158,6 +158,14 @@ const FLOW = "crates/typst-layout/src/flow/mod.rs";
 const COMPOSE = "crates/typst-layout/src/flow/compose.rs";
 const INLINE = "crates/typst-layout/src/inline/mod.rs";
 const RELEASE = ".github/workflows/release.yml";
+const SCALAR = "crates/typst-utils/src/scalar.rs";
+const FRAME = "crates/typst-library/src/layout/frame.rs";
+const SHAPING = "crates/typst-layout/src/inline/shaping.rs";
+const LINE = "crates/typst-layout/src/inline/line.rs";
+const DISTRIBUTE = "crates/typst-layout/src/flow/distribute.rs";
+const LAYOUTER = "crates/typst-layout/src/grid/layouter.rs";
+const PDF_CONVERT = "crates/typst-pdf/src/convert.rs";
+const PDF_UTIL = "crates/typst-pdf/src/util.rs";
 
 // Under spec/rust/1.95.0/.
 const CHAR_METHODS = "library/core/src/char/methods.rs";
@@ -334,16 +342,35 @@ const ROWS = [
     id: "length.number",
     context: "bare-length",
     chars: [...DIGITS, "."],
-    when: "the number of a length: ASCII digits, with a . and more ASCII digits only when the . is not followed by another . or by an identifier start (lexer.rs:976-992), or a . followed by ASCII digits (857, 984-985); an e or E starts an exponent unless the next two characters are em (995-999)",
+    when: "the number of a length: ASCII digits, with a . and more ASCII digits only when the . is not followed by another . or by an identifier start (lexer.rs:976-992), or a . followed by ASCII digits (857, 984-985); an e or E starts an exponent unless the next two characters are em (995-999); the length is stored as its number times a raw scale, 127 for pt, 360 for mm, 3600 for cm and 9144 for in (abs.rs:31-32, 265-273; value.rs:100-106), in a 64-bit float that keeps an infinite value (typst-utils scalar.rs:24-31); a frame whose size is not finite fails an assertion, which ends the process (typst-library frame.rs:38-39, 52-53), and the frames made for a line of text and for a region of the flow take their size from the line and the region (typst-layout inline/line.rs:615-616; flow/distribute.rs:556-559); a region of infinite width that is to expand is the error \"cannot expand into infinite width\" (flow/mod.rs:124-125), and a grid lays its cells out in regions that expand across (grid/layouter.rs:249-250); in PDF export a page's width and height are converted to a 32-bit float (typst-pdf convert.rs:107-116; util.rs:117-121), and what the PDF library does with a value that float does not hold is not among the texts at the pin",
     // T4: DS2-11, DS2-51 — the writer takes ODF's number (ODF 1.4 length,
-    // OpenDocument-v1.4-schema.rng:6951-6955), which has no exponent.
+    // OpenDocument-v1.4-schema.rng:6951-6955), which has no exponent. DS2-60 —
+    // at most 30 digits before the point, from the lowest limit found in Typst,
+    // PDF export's, with room for more than four million columns.
     writerWhen:
-      "ODF's number: ASCII digits with an optional . and ASCII digits after it, which may be none, or a . and ASCII digits; no exponent",
-    choice: "DS2-11; DS2-51",
+      "ODF's number: ASCII digits with an optional . and ASCII digits after it, which may be none, or a . and ASCII digits; no exponent; at most 30 digits before the decimal point, leading zeros among them, in the number as written, which for pc and px is core's form",
+    choice: "DS2-11; DS2-51; DS2-60",
     effect: "one number token; Typst reads the number before the unit into a 64-bit float (ast.rs:1379-1404)",
     writer: "as-is",
-    source: [src(LEXER, "857"), src(LEXER, "963-1013"), src(AST, "1379-1404")],
-    basis: "DS2-36; DS2-12; DS2-11; DS2-51",
+    source: [
+      src(LEXER, "857"),
+      src(LEXER, "963-1013"),
+      src(AST, "1379-1404"),
+      // T4: DS2-60 — what a length that is too large does.
+      src(ABS, "31-32"),
+      src(ABS, "265-273"),
+      src(VALUE, "100-106"),
+      src(SCALAR, "24-31"),
+      src(FRAME, "38-39"),
+      src(FRAME, "52-53"),
+      src(LINE, "615-616"),
+      src(DISTRIBUTE, "556-559"),
+      src(FLOW, "124-125"),
+      src(LAYOUTER, "249-250"),
+      src(PDF_CONVERT, "107-116"),
+      src(PDF_UTIL, "117-121"),
+    ],
+    basis: "DS2-36; DS2-12; DS2-11; DS2-51; DS2-60",
   },
   {
     id: "length.trailing-dot",
@@ -469,10 +496,27 @@ const ROWS = [
     id: "font-size.number",
     context: "font-size",
     chars: [...DIGITS, ".", "e", "E", "+", "-"],
-    when: "the number of a size: ASCII digits, an optional . with ASCII digits, and an optional exponent, e or E with an optional + or - and ASCII digits; e starts no exponent when the next two characters are em (lexer.rs:976-999)",
+    when: "the number of a size: ASCII digits, an optional . with ASCII digits, and an optional exponent, e or E with an optional + or - and ASCII digits; e starts no exponent when the next two characters are em (lexer.rs:976-999); the size is a length in pt, stored as the number times pt's raw scale, 127 (value.rs:100-106; abs.rs:31-32, 265-273); each glyph of a run of text takes the text's size (typst-layout inline/shaping.rs:1098), the run is as wide as the sum of each glyph's advance at its size (468-469), a sum that is not checked (abs.rs:224-226), and the frame made for the run asserts that its size is finite (shaping.rs:332-336; typst-library frame.rs:38-39, 52-53), so a run whose width is not finite ends the process",
+    // T4: DS2-60 — a size of 10^30 or more, of either sign, is left out.
+    writerWhen: "a number of the form of when, whose value without its sign is below 10^30",
+    choice: "DS2-60",
     effect: "one number token, read with the suffix that directly follows it (lexer.rs:1003)",
     writer: "as-is",
-    source: [src(LEXER, "976-999"), src(LEXER, "1003")],
+    source: [
+      src(LEXER, "976-999"),
+      src(LEXER, "1003"),
+      // T4: DS2-60 — what a size that is too large does.
+      src(VALUE, "100-106"),
+      src(ABS, "31-32"),
+      src(ABS, "265-273"),
+      src(SHAPING, "1098"),
+      src(SHAPING, "468-469"),
+      src(ABS, "224-226"),
+      src(SHAPING, "332-336"),
+      src(FRAME, "38-39"),
+      src(FRAME, "52-53"),
+    ],
+    basis: "DS2-60",
   },
   {
     id: "font-size.sign",

@@ -1444,6 +1444,64 @@ describe("modelToTypst — the mapping", () => {
 });
 
 // ============================================================
+// The bound on a length and a font size (DS2-60)
+// ============================================================
+
+describe("modelToTypst — the bound on a length and a font size (DS2-60)", () => {
+  // T4: DS2-60 — 31 digits before the point is a value its context cannot
+  // carry; DS2-11 — it is left out and counts as absent, the rest written as
+  // the construction says. The loss each records is in the serializer's tests.
+  const OVER = "1" + "0".repeat(30) + "in";
+  const AT = "9".repeat(30) + "in";
+
+  test("DS2-60: a page width over the bound is left out; the height is written", () => {
+    expect(modelToTypst(doc([], { width: OVER, height: "29.7cm" }))).toBe(
+      "#set page(height: 29.7cm)\n",
+    );
+  });
+
+  test("DS2-60: a page width and height of 30 digits are written as handed", () => {
+    expect(modelToTypst(doc([], { width: AT, height: AT }))).toBe(
+      `#set page(width: ${AT}, height: ${AT})\n`,
+    );
+  });
+
+  test("DS2-60: a margin over the bound is left out; the other margins are written", () => {
+    expect(modelToTypst(doc([], { marginTop: OVER, marginLeft: "2cm" }))).toBe(
+      "#set page(margin: (left: 2cm))\n",
+    );
+  });
+
+  test("DS2-60, DS2-11: #set page whose only value is over the bound is not written", () => {
+    expect(modelToTypst(doc([para("x")], { marginBottom: OVER }))).toBe("x");
+  });
+
+  test("DS2-60, R22 (3): a column width over the bound is left out and its column gets 1fr", () => {
+    const t = table(
+      row(
+        cell("A", { cellStyle: { columnWidth: OVER } }),
+        cell("B", { cellStyle: { columnWidth: "2cm" } }),
+      ),
+    );
+    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: (1fr, 2cm),\n  [A], [B]\n)");
+  });
+
+  test("DS2-60, DS2-11: #text whose only argument, a size of 10^30, is left out writes its body only", () => {
+    expect(inline({ text: "x", style: { fontSize: 1e30 } })).toBe("x");
+  });
+
+  test("DS2-60: a size of -10^30 is left out and the font is written", () => {
+    expect(inline({ text: "x", style: { fontSize: -1e30, fontFamily: "Serif" } })).toBe(
+      '#text(font: "Serif")[x]',
+    );
+  });
+
+  test("DS2-60: a size of 9.9e29 is written", () => {
+    expect(inline({ text: "x", style: { fontSize: 9.9e29 } })).toBe("#text(size: 9.9e+29pt)[x]");
+  });
+});
+
+// ============================================================
 // Properties (CLAUDE.md: length work adds property tests)
 // ============================================================
 
@@ -1483,11 +1541,17 @@ describe("modelToTypst — properties", () => {
     );
   });
 
-  test("font-size.number, DS2-13: any finite font size is written as its text followed by pt", () => {
+  // T4: DS2-60 — a finite size below 10^30 without its sign is written; any
+  // other is left out, and #text with no other argument writes its body only.
+  // String(n) of a number of 10^21 or more in magnitude has an exponent, so the
+  // test reads the bound from the text, exactly, with no float compare.
+  test("font-size.number, DS2-13, DS2-60: a finite font size below 10^30 is written as its text followed by pt", () => {
     fc.assert(
       fc.property(fc.double({ noNaN: true, noDefaultInfinity: true }), (n) => {
+        const exponent = /e\+([0-9]+)$/.exec(String(n));
+        const over = exponent !== null && Number(exponent[1]) >= 30;
         expect(inline({ text: "x", style: { fontSize: n } })).toBe(
-          `#text(size: ${String(n)}pt)[x]`,
+          over ? "x" : `#text(size: ${String(n)}pt)[x]`,
         );
       }),
     );

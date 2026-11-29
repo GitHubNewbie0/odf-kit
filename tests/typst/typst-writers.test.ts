@@ -194,6 +194,66 @@ describe("length writer (construction.md 5.2; DS2-11, DS2-13, DS2-15, DS2-36, DS
       refused("length.unit-suffix"),
     );
   });
+
+  // T4: DS2-60 — a number with more than 30 digits before the decimal point is
+  // left out, with the rule length.number; the digits after it are not bounded.
+  const NINES_30 = "9".repeat(30);
+  const DIGITS_31 = "1" + "0".repeat(30);
+  it.each(["pt", "mm", "cm", "in"])(
+    "DS2-60, length.number: 30 digits before the point in %s are written, 31 are left out",
+    (u) => {
+      expect(run((o) => writeLength(NINES_30 + u, o))).toEqual(ok(NINES_30 + u));
+      expect(run((o) => writeLength(DIGITS_31 + u, o))).toEqual(refused("length.number"));
+    },
+  );
+
+  it("DS2-60, DS2-13: with a leading -, 30 digits are written and 31 left out", () => {
+    expect(run((o) => writeLength(`-${NINES_30}cm`, o))).toEqual(ok(`-${NINES_30}cm`));
+    expect(run((o) => writeLength(`-${DIGITS_31}cm`, o))).toEqual(refused("length.number"));
+  });
+
+  it("DS2-60, DS2-36: a fraction of 400 digits is not bounded", () => {
+    const fraction = "." + "9".repeat(400);
+    expect(run((o) => writeLength(NINES_30 + fraction + "in", o))).toEqual(
+      ok(NINES_30 + fraction + "in"),
+    );
+    expect(run((o) => writeLength(DIGITS_31 + fraction + "in", o))).toEqual(
+      refused("length.number"),
+    );
+    expect(run((o) => writeLength(fraction + "in", o))).toEqual(ok(fraction + "in"));
+  });
+
+  // T4: DS2-60, DS2-11 — the bound counts the digits as written, and the writer
+  // repairs nothing, so leading zeros count.
+  it("DS2-60: leading zeros count among the 30 digits", () => {
+    const zeros30 = "0".repeat(29) + "7";
+    expect(run((o) => writeLength(zeros30 + "mm", o))).toEqual(ok(zeros30 + "mm"));
+    expect(run((o) => writeLength("0" + zeros30 + "mm", o))).toEqual(refused("length.number"));
+  });
+
+  it("DS2-60, DS2-51: a text over the bound with a suffix the writer does not take names length.number, the first row it fails", () => {
+    expect(run((o) => writeLength(DIGITS_31 + "em", o))).toEqual(refused("length.number"));
+    expect(run((o) => writeLength(DIGITS_31 + "cm)", o))).toEqual(refused("length.number"));
+  });
+
+  // T4: DS2-60, DS2-44 — a pc or px length is bounded in core's form, the
+  // number written. 4·10^29 px is 3·10^29 pt and 25·10^27 pc is 3·10^29 pt (30
+  // digits, neither exact in cm: 1 px is 127/4800 cm and 1 pc 127/300 cm, and
+  // neither number is a multiple of 3); ten times each is 31 digits.
+  it.each([
+    ["4" + "0".repeat(29) + "px", "3" + "0".repeat(29) + "pt"],
+    ["25" + "0".repeat(27) + "pc", "3" + "0".repeat(29) + "pt"],
+    ["1" + "0".repeat(30) + "px", "75" + "0".repeat(28) + "pt"], // 31 digits handed, 30 written
+  ])("DS2-60, DS2-44: %s is written %s, 30 digits before the point", (v, w) => {
+    expect(run((o) => writeLength(v, o))).toEqual(ok(w));
+  });
+
+  it.each(["4" + "0".repeat(30) + "px", "25" + "0".repeat(28) + "pc"])(
+    "DS2-60, DS2-44: %s is 31 digits in core's form, so it is left out (length.number)",
+    (v) => {
+      expect(run((o) => writeLength(v, o))).toEqual(refused("length.number"));
+    },
+  );
 });
 
 // ─── 5.3 Font size ─────────────────────────────────────────────────────
@@ -226,6 +286,35 @@ describe("font-size writer (construction.md 5.3; DS2-5, DS2-11, DS2-13)", () => 
     expect(run((o) => writeFontSize("\u221212" as unknown as number, o))).toEqual(
       refused("font-size.sign"),
     );
+  });
+
+  // T4: DS2-60 \u2014 a size whose value without its sign is 10^30 or more is left
+  // out, with the rule font-size.number.
+  it.each([
+    [9.9e29, "9.9e+29pt"],
+    [-9.9e29, "-9.9e+29pt"],
+    [5e-324, "5e-324pt"], // String(Number.MIN_VALUE): small sizes are not bounded
+  ])("DS2-60, font-size.number: %p is written %s", (v, w) => {
+    expect(run((o) => writeFontSize(v, o))).toEqual(ok(w));
+  });
+
+  it.each([1e30, -1e30, 1.7976931348623157e308])(
+    "DS2-60, font-size.number: %p is 10^30 or more, so it is left out",
+    (v) => {
+      expect(run((o) => writeFontSize(v, o))).toEqual(refused("font-size.number"));
+    },
+  );
+
+  // T4: DS2-60, DS2-5 \u2014 the bound is on the text, read exactly.
+  it("DS2-60: the wrong-typed texts 10^30 \u2212 1 and 10^30, in digits and with an exponent", () => {
+    const below = "9".repeat(30);
+    expect(run((o) => writeFontSize(below as unknown as number, o))).toEqual(ok(`${below}pt`));
+    for (const v of ["1" + "0".repeat(30), "0.1e31", "10e29", "1E30"])
+      expect(run((o) => writeFontSize(v as unknown as number, o))).toEqual(
+        refused("font-size.number"),
+      );
+    expect(run((o) => writeFontSize("0.99e30" as unknown as number, o))).toEqual(ok("0.99e30pt"));
+    expect(run((o) => writeFontSize("0e99" as unknown as number, o))).toEqual(ok("0e99pt"));
   });
 });
 
@@ -572,6 +661,34 @@ describe("properties (CLAUDE.md: length work adds property tests)", () => {
         const v = `${s}${n}${u}`;
         expect(run((o) => writeLength(v, o))).toEqual(ok(v));
       }),
+    );
+  });
+
+  // T4: DS2-60 — written as handed exactly when the number has at most 30
+  // digits before the point, leading zeros among them; left out otherwise.
+  it("DS2-60: an ODF length in pt, mm, cm or in is written exactly when it has at most 30 digits before the point", () => {
+    // The length is drawn first, so that both sides of the bound are met.
+    const intPart = fc
+      .tuple(
+        fc.oneof(fc.integer({ min: 1, max: 40 }), fc.constantFrom(30, 31)),
+        fc.array(fc.integer({ min: 0, max: 9 }), { minLength: 40, maxLength: 40 }),
+      )
+      .map(([n, ds]) => ds.slice(0, n).join(""));
+    // At least one digit after a point: a trailing . is DS2-15's, written without it.
+    const fracPart = fc.option(fc.stringMatching(/^[0-9]{1,12}$/));
+    fc.assert(
+      fc.property(
+        sign,
+        intPart,
+        fracPart,
+        fc.constantFrom("pt", "mm", "cm", "in"),
+        (s, i, f, u) => {
+          const v = `${s}${i}${f === null ? "" : `.${f}`}${u}`;
+          expect(run((o) => writeLength(v, o))).toEqual(
+            i.length <= 30 ? ok(v) : refused("length.number"),
+          );
+        },
+      ),
     );
   });
 
