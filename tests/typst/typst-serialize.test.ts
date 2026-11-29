@@ -779,6 +779,24 @@ describe("tables (construction.md lines 8.8 to 8.10; R19 (4))", () => {
     expect(r.losses).toEqual([{ where: W, field: "colSpan", rule: "table.span-over-cell" }]);
   });
 
+  // T3: table.span-over-cell — the first position the span would cover that
+  // holds an entry ends it: here column 1, held by Y; column 2 is held by Q.
+  it("DS2-57: a column span is cut at the nearer of two held columns (table.span-over-cell)", () => {
+    const r = serialize(
+      doc(
+        table(3, [
+          [c("X"), c("Y", { rowspan: 3 }), c("Z")],
+          [c("P"), c("Q", { rowspan: 2 })],
+          [c("R", { colspan: 3 })],
+        ]),
+      ),
+    );
+    expect(r.text).toBe(
+      "#table(\n  columns: 3,\n  [X], table.cell(rowspan: 3)[Y], [Z], [P], table.cell(rowspan: 2)[Q], [R]\n)",
+    );
+    expect(r.losses).toEqual([{ where: W, field: "colSpan", rule: "table.span-over-cell" }]);
+  });
+
   // T3: table.span-past-columns. A column held from above splits the row, so
   // the second cell starts after it and its span runs past the row's end.
   it("DS2-57: a column span past the row's end, the row split by a held column, is cut and recorded (table.span-past-columns)", () => {
@@ -1141,6 +1159,10 @@ describe("a block that starts with a block comment, right after a list (DS2-58; 
   it("DS2-58, DS2-54: with an empty list between, which writes nothing", () => {
     const empty: Block = { kind: "list", ordered: false, items: [] };
     expect(text(list("a"), empty, p(image("i"), "x"))).toBe("- a\n\n\n\n#[]/* [image: i] */x");
+  });
+
+  it("DS2-58: an empty text before the placeholder writes nothing: the text still starts with the comment", () => {
+    expect(text(list("a"), p("", image("i"), "x"))).toBe("- a\n\n#[]/* [image: i] */x");
   });
 
   it("DS2-58: a node that writes nothing before the placeholder: the text still starts with the comment", () => {
