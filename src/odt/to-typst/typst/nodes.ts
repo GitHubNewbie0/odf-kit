@@ -83,7 +83,7 @@ export interface ListItem {
   readonly children?: List;
 }
 
-/** `#table(…)` (construction.md lines 8.8 to 8.10). */
+/** `#table(…)` (construction.md lines 8.8 to 8.10; DS2-56, DS2-57, DS2-61). */
 export interface Table {
   readonly kind: "table";
   /** The column count, through the positive-integer writer. */
@@ -94,7 +94,12 @@ export interface Table {
    * written as the fixed `1fr`. When no width is written, the count is.
    */
   readonly widths?: readonly (Slot<string> | undefined)[];
-  readonly cells: readonly TableCell[];
+  /**
+   * The cells row by row, each with its spans as the model has them. The
+   * serializer places them as Typst does (row table.cell-order), so it can cut
+   * a span that does not fit and record the cut, and pad a short row.
+   */
+  readonly rows: readonly (readonly TableCell[])[];
 }
 
 /** `[…]`, or `table.cell(colspan: …, rowspan: …)[…]` when a span is given. */

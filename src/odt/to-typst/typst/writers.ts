@@ -60,7 +60,8 @@ const OK: WriteResult = { ok: true };
 const refuse = (rule: RuleId): WriteResult => ({ ok: false, rule });
 
 /** T4: DS2-5 — a value of any type becomes text once, and only that text is checked and written. */
-const asText = (value: unknown): string => (typeof value === "string" ? value : String(value));
+export const asText = (value: unknown): string =>
+  typeof value === "string" ? value : String(value);
 
 const isAsciiDigit = (c: string | undefined): boolean => c !== undefined && c >= "0" && c <= "9";
 const isAsciiLetter = (c: string | undefined): boolean =>

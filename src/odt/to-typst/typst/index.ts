@@ -7,7 +7,7 @@
  * own module with its own barrel). The output is written for, and tested with,
  * Typst v0.15.1 (DS2-25).
  */
-export { serialize } from "./serialize.js";
+export { serialize, spanColumns, spanRows } from "./serialize.js";
 export type { Loss, Serialized } from "./serialize.js";
 export type {
   Align,

@@ -17,10 +17,20 @@
  * stretch of markup text is escaped from right to left, so that its writer
  * sees the two characters that follow it (R7).
  */
-import type { Block, Inline, List, SetPage, Site, Slot, TypstDocument } from "./nodes.js";
-import { NEWLINE_CHARS, TAB } from "./table.js";
+import type {
+  Block,
+  Inline,
+  List,
+  SetPage,
+  Site,
+  Slot,
+  TableCell,
+  TypstDocument,
+} from "./nodes.js";
+import { MAX_COLUMN_SPAN, NEWLINE_CHARS, TAB } from "./table.js";
 import type { RuleId } from "./table.js";
 import {
+  asText,
   createOut,
   writeBlockComment,
   writeFontSize,
@@ -197,20 +207,20 @@ class Preparer {
           if (widths.some((w) => w !== undefined))
             columns = `columns: (${widths.map((w) => w ?? "1fr").join(", ")})`;
         }
-        if (columns === undefined) {
+        // The columns the cells are placed against: as many as the widths
+        // written, else the count written (T3: grid/mod.rs:455-463, a track for
+        // each); none when neither is written, which counts as absent (DS2-11).
+        let grid: number | undefined;
+        if (columns !== undefined) {
+          grid = block.widths?.length;
+        } else {
           const count = this.integer(block.columns);
-          if (count !== undefined) columns = `columns: ${count}`;
+          if (count !== undefined) {
+            columns = `columns: ${count}`;
+            grid = Number(count);
+          }
         }
-        const cells = block.cells.map((cell) => {
-          const spans: string[] = [];
-          const colspan = this.integer(cell.colspan);
-          if (colspan !== undefined) spans.push(`colspan: ${colspan}`);
-          const rowspan = this.integer(cell.rowspan);
-          if (rowspan !== undefined) spans.push(`rowspan: ${rowspan}`);
-          // T4: construction.md line 8.8; DS2-11 — a span left out is not written, and the cell is.
-          const open = spans.length > 0 ? `table.cell(${spans.join(", ")})[` : "[";
-          return { open, blocks: this.blocks(cell.blocks) };
-        });
+        const cells = this.cells(block.rows, grid);
         return { k: "table", ...(columns !== undefined ? { columns } : {}), cells };
       }
       case "section": {
@@ -244,6 +254,95 @@ class Preparer {
           : { inlines };
       }),
     };
+  }
+
+  /** Record a value cut to what its context carries (T4: DS2-57, DS2-61; R18 (3)). */
+  private cut(slot: Site, rule: RuleId): void {
+    this.losses.push({ where: slot.where, field: slot.field, rule });
+  }
+
+  /**
+   * A column span: an integer above 1000 is written 1000 and recorded (T4:
+   * DS2-61, row table.colspan-size); any other through the integer writer. A
+   * span left out covers one column (R25 (1)).
+   */
+  private columnSpan(slot: Slot<number> | undefined): Span {
+    if (slot === undefined) return { n: 1 };
+    if (aboveColumnLimit(slot.value)) {
+      this.cut(slot, "table.colspan-size");
+      return { text: String(MAX_COLUMN_SPAN), n: Number(MAX_COLUMN_SPAN) };
+    }
+    const text = this.integer(slot);
+    return text === undefined ? { n: 1 } : { text, n: Number(text) };
+  }
+
+  /** A row span, through the integer writer; one left out covers one row (R25 (1)). */
+  private rowSpan(slot: Slot<number> | undefined): Span {
+    const text = this.integer(slot);
+    return text === undefined ? { n: 1 } : { text, n: Number(text) };
+  }
+
+  /**
+   * A table's cells, row by row. With the table's columns known, each cell
+   * stands where Typst puts it, in its row's first column that no cell before
+   * it and no row span from above covers (row table.cell-order). There its
+   * column span is cut to the free run, which a held column or the row's end
+   * ends (rows table.span-over-cell, table.span-past-columns), and its row span
+   * to the rows left (row table.rowspan-rows); each cut is recorded (T4:
+   * DS2-57). After a row's own cells comes one empty cell for each of its
+   * columns still free (T4: DS2-56). With no columns written there is nothing
+   * to place against, and the cells are written as they stand (DS2-11).
+   */
+  private cells(
+    rows: readonly (readonly TableCell[])[],
+    columns: number | undefined,
+  ): { readonly open: string; readonly blocks: PBlock[] }[] {
+    const out: { readonly open: string; readonly blocks: PBlock[] }[] = [];
+    /** held[r]: the runs of columns, [from, to), that row spans from rows above hold in row r. */
+    const held: [number, number][][] = rows.map(() => []);
+    rows.forEach((row, r) => {
+      let at = 0; // the column after this row's last cell
+      for (const cell of row) {
+        let colspan = this.columnSpan(cell.colspan);
+        let rowspan = this.rowSpan(cell.rowspan);
+        if (columns !== undefined) {
+          const start = firstFree(held[r], at);
+          // The mapping counts the columns so that every cell has one.
+          if (start >= columns)
+            throw new Error(
+              "Typst engine: a table row holds more cells than the table has columns",
+            );
+          const next = nextHeld(held[r], start);
+          const end = next !== undefined && next < columns ? next : columns;
+          if (colspan.n > end - start) {
+            this.cut(
+              cell.colspan!,
+              end < columns ? "table.span-over-cell" : "table.span-past-columns",
+            );
+            colspan = { n: end - start };
+          }
+          if (rowspan.n > rows.length - r) {
+            this.cut(cell.rowspan!, "table.rowspan-rows");
+            rowspan = { n: rows.length - r };
+          }
+          for (let below = r + 1; below < r + rowspan.n; below++)
+            held[below].push([start, start + colspan.n]);
+          at = start + colspan.n;
+        }
+        const spans: string[] = [];
+        const colspanText = spanText(colspan);
+        if (colspanText !== undefined) spans.push(`colspan: ${colspanText}`);
+        const rowspanText = spanText(rowspan);
+        if (rowspanText !== undefined) spans.push(`rowspan: ${rowspanText}`);
+        // T4: construction.md line 8.8; DS2-11 — a span left out is not written, and the cell is.
+        const open = spans.length > 0 ? `table.cell(${spans.join(", ")})[` : "[";
+        out.push({ open, blocks: this.blocks(cell.blocks) });
+      }
+      if (columns !== undefined)
+        for (let i = freeColumns(held[r], at, columns); i > 0; i--)
+          out.push({ open: "[", blocks: [] });
+    });
+    return out;
   }
 
   /**
@@ -384,6 +483,80 @@ function pieces(text: string): Piece[] {
   }
   other(text.slice(at));
   return out;
+}
+
+// ─── Tables: spans and placement (DS2-56, DS2-57, DS2-61) ──────────────
+
+/** A span as written: `text` as its writer wrote it, absent once cut; `n` the columns or rows it covers. */
+interface Span {
+  readonly text?: string;
+  readonly n: number;
+}
+
+/** What a span is written as: its writer's text, or after a cut the number, and nothing for one. */
+function spanText(span: Span): string | undefined {
+  if (span.text !== undefined) return span.text;
+  return span.n > 1 ? String(span.n) : undefined; // construction.md line 8.8
+}
+
+/** T4: DS2-61, DS2-5 — a column span whose text is an integer above 1000, however large. */
+function aboveColumnLimit(value: unknown): boolean {
+  const text = asText(value);
+  return /^[0-9]+$/.test(text) && BigInt(text) > MAX_COLUMN_SPAN;
+}
+
+/** The first column at or after `from` that no run in `held` covers. */
+function firstFree(held: readonly [number, number][], from: number): number {
+  let column = from;
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const [a, b] of held)
+      if (column >= a && column < b) {
+        column = b;
+        moved = true;
+      }
+  }
+  return column;
+}
+
+/** The first column after a free column `from` that a run in `held` covers, if any. */
+function nextHeld(held: readonly [number, number][], from: number): number | undefined {
+  let next: number | undefined;
+  for (const [a] of held) if (a > from && (next === undefined || a < next)) next = a;
+  return next;
+}
+
+/**
+ * The columns from `from` to the row's end that no run in `held` covers. The
+ * runs never overlap: a cell takes only columns free in its own row, and a
+ * run from above covers its column in every row it reaches.
+ */
+function freeColumns(held: readonly [number, number][], from: number, columns: number): number {
+  let free = columns - from;
+  for (const [a, b] of held) free -= Math.max(0, Math.min(b, columns) - Math.max(a, from));
+  return free;
+}
+
+/** What a span covers when the integer writer writes it, else 1 (T4: R25 (1)). */
+function written(value: unknown): number {
+  const out = createOut();
+  return writePositiveInteger(value, out).ok ? Number(out.text()) : 1;
+}
+
+/**
+ * How many columns a column span covers, as the serializer writes it: 1000
+ * for an integer above 1000 (T4: DS2-61), else the integer the writer writes,
+ * else 1 (R25 (1)). The mapping counts a table's columns with this, so that
+ * the count and the placement agree.
+ */
+export function spanColumns(slot: Slot<number> | undefined): number {
+  if (slot === undefined) return 1;
+  return aboveColumnLimit(slot.value) ? Number(MAX_COLUMN_SPAN) : written(slot.value);
+}
+
+/** How many rows a row span covers, as the serializer writes it before any cut (T4: R25 (1)). */
+export function spanRows(slot: Slot<number> | undefined): number {
+  return slot === undefined ? 1 : written(slot.value);
 }
 
 // ─── DS2-50: which single spaces are strings ───────────────────────────

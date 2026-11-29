@@ -166,6 +166,40 @@ export const ENGINE_RULES = {
     writer: "leave-out",
     condition: "above 2^32 \u2212 1",
   },
+  "table.cell-order": {
+    context: "positive-integer",
+    chars: [],
+    writer: "other-form",
+    condition:
+      "every row is written full: after a row's own cells, one empty cell for each of its columns that no cell of its own and no row span from above covers",
+  },
+  "table.span-past-columns": {
+    context: "positive-integer",
+    chars: [],
+    writer: "other-form",
+    condition:
+      "a cell's colspan is greater than the columns from its column to the last one, its column being where the search put it (resolve.rs:1409-1412)",
+  },
+  "table.span-over-cell": {
+    context: "positive-integer",
+    chars: [],
+    writer: "other-form",
+    condition:
+      "a position a cell's colspan and rowspan cover, other than the cell's own, already holds an entry, of a cell or of a span (resolve.rs:1512-1523)",
+  },
+  "table.rowspan-rows": {
+    context: "positive-integer",
+    chars: [],
+    writer: "other-form",
+    condition:
+      "a row span is at most the rows left in the table, from the cell's own row to the last",
+  },
+  "table.colspan-size": {
+    context: "positive-integer",
+    chars: [],
+    writer: "other-form",
+    condition: "a column span is at most 1000",
+  },
   "label.literal": {
     context: "label",
     chars: [],
@@ -460,6 +494,9 @@ export const FONT_SIZE_LIMIT_EXPONENT = 30n;
 
 /** The highest integer the positive-integer writer writes, 2^32 − 1 (row integer.decimal's writerWhen; DS2-40). */
 export const MAX_POSITIVE_INTEGER = 2n ** 32n - 1n;
+
+/** The widest column span written; a larger integer is written as this (row table.colspan-size's writerWhen; DS2-61). */
+export const MAX_COLUMN_SPAN = 1000n;
 
 /** The highest a 64-bit signed integer holds (row integer.overflow's when). */
 export const MAX_I64 = 2n ** 63n - 1n;

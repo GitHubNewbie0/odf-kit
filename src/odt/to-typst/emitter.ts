@@ -61,7 +61,7 @@ import type {
   TextSpan,
   TrackedChangeNode,
 } from "../read/index.js";
-import { createOut, serialize, writePositiveInteger } from "./typst/index.js";
+import { serialize, spanColumns, spanRows } from "./typst/index.js";
 import type {
   Block,
   Inline,
@@ -260,21 +260,14 @@ function span(value: number | undefined, field: string): Slot<number> | undefine
 }
 
 /**
- * How many columns, or rows, a span covers: the integer the engine writes for
- * it, else 1. T4: DS2-11 (DS1-21's principle) — a span left out counts as
- * absent, and a cell with no span covers one column and one row. The writer is
- * run here only to know what it writes; its text is discarded.
- */
-function covered(value: Slot<number> | undefined): number {
-  if (value === undefined) return 1;
-  const out = createOut();
-  return writePositiveInteger(value.value, out).ok ? Number(out.text()) : 1;
-}
-
-/**
  * T4: construction.md lines 8.8 to 8.10, DS2-24.
  * - The column count is the widest row's: in each row, the columns each cell
- *   covers, plus the columns that a row span from a row above still holds.
+ *   covers, plus the columns that a row span from a row above still holds. A
+ *   span covers what the engine writes for it (spanColumns, spanRows): a span
+ *   left out counts as absent, so one column or one row (DS2-11, R25 (1)), and
+ *   a column span above 1000 covers 1000 (DS2-61).
+ * - The cells are handed row by row; the engine places them, pads a short row
+ *   and cuts a span that does not fit (DS2-56, DS2-57).
  * - A cell's content is its body when the model has one, else its spans as
  *   one paragraph.
  * - The widths are handed only when the first row gives one cell for each
@@ -285,7 +278,7 @@ function covered(value: Slot<number> | undefined): number {
  *   (DS2-55).
  */
 function mapTable(node: TableNode, options?: TypstEmitOptions): Table {
-  const cells: TableCell[] = [];
+  const rows: TableCell[][] = [];
   /** held[r]: the columns of row r that row spans from rows above it hold. */
   const held: number[] = [];
   let columns = 0;
@@ -294,16 +287,18 @@ function mapTable(node: TableNode, options?: TypstEmitOptions): Table {
   node.rows.forEach((row, r) => {
     let width = held[r] ?? 0;
     let eachCoversOne = true;
+    const cells: TableCell[] = [];
     for (const cell of row.cells) {
       const colspan = span(cell.colSpan, "colSpan");
       const rowspan = span(cell.rowSpan, "rowSpan");
-      const across = covered(colspan);
-      const last = Math.min(r + covered(rowspan), node.rows.length);
+      const across = spanColumns(colspan);
+      const last = Math.min(r + spanRows(rowspan), node.rows.length);
       for (let below = r + 1; below < last; below++) held[below] = (held[below] ?? 0) + across;
       width += across;
       if (across !== 1) eachCoversOne = false;
       cells.push({ colspan, rowspan, blocks: mapCellContent(cell, options) });
     }
+    rows.push(cells);
     if (r === 0) firstRowFits = eachCoversOne;
     columns = Math.max(columns, width);
   });
@@ -319,7 +314,7 @@ function mapTable(node: TableNode, options?: TypstEmitOptions): Table {
     kind: "table",
     columns: { value: columns, where: "TableNode", field: "rows" },
     widths,
-    cells,
+    rows,
   };
 }
 
@@ -480,13 +475,21 @@ function mapField(node: FieldNode): Inline {
  * ```
  */
 export function modelToTypst(model: OdtDocumentModel, options?: TypstEmitOptions): string {
-  const tree: TypstDocument = {
+  // T4: DS2-3 — the engine collects every value it leaves out; publishing that
+  // list waits for the warnings channel (LEAD-070), so the text alone is returned.
+  return serialize(mapDocument(model, options)).text;
+}
+
+/**
+ * The engine's tree for a model (T4: DS2-1). Internal: the pathway's barrel
+ * publishes modelToTypst and odtToTypst only; the tests read the engine's
+ * losses through this until LEAD-070 gives them a channel.
+ */
+export function mapDocument(model: OdtDocumentModel, options?: TypstEmitOptions): TypstDocument {
+  return {
     setPage: model.pageLayout !== undefined ? mapPage(model.pageLayout) : undefined,
     blocks: mapBlocks(model.body, options),
   };
-  // T4: DS2-3 — the engine collects every value it leaves out; publishing that
-  // list waits for the warnings channel (LEAD-070), so the text alone is returned.
-  return serialize(tree).text;
 }
 
 /**

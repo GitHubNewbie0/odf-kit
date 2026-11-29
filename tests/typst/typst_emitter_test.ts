@@ -15,6 +15,10 @@
 import fc from "fast-check";
 import { strToU8, zipSync } from "fflate";
 import { modelToTypst, odtToTypst } from "../../src/odt/to-typst/index.js";
+// The mapping's tree and the engine's losses are internal: the pathway's barrel
+// publishes modelToTypst and odtToTypst only (T4: DS2-3, losses wait for LEAD-070).
+import { mapDocument } from "../../src/odt/to-typst/emitter.js";
+import { serialize } from "../../src/odt/to-typst/typst/index.js";
 import type {
   OdtDocumentModel,
   BodyNode,
@@ -78,6 +82,11 @@ function heading(text: string, level: 1 | 2 | 3 | 4 | 5 | 6): BodyNode {
 /** A paragraph of the given inline nodes. */
 function p(...spans: InlineNode[]): BodyNode {
   return { kind: "paragraph", spans };
+}
+
+/** The text and the losses the engine gives for a model (T4: DS2-3, R18 (3)). */
+function emitted(model: OdtDocumentModel): ReturnType<typeof serialize> {
+  return serialize(mapDocument(model));
 }
 
 /** The output for one paragraph of the given inline nodes. */
@@ -1232,17 +1241,19 @@ describe("modelToTypst — construction.md part 8, the fixed lines", () => {
     expect(modelToTypst(doc([list(true, "a"), list(true, "b")]))).toBe("+ a\n\n#enum([b])");
   });
 
+  // T4: DS2-56 — the empty first row is written full, with an empty cell for each column.
   test("line 8.9: the column count is the widest row's, not the first row's", () => {
     const t = table(row(), row(cell("A"), cell("B")));
-    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: 2,\n  [A], [B]\n)");
+    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: 2,\n  [], [], [A], [B]\n)");
   });
 
+  // T4: DS2-56 — the short first row is followed by an empty cell.
   test("line 8.9: a first row shorter than the widest row gives no width tuple", () => {
     const t = table(
       row(cell("A", { cellStyle: { columnWidth: "1cm" } })),
       row(cell("B"), cell("C")),
     );
-    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: 2,\n  [A], [B], [C]\n)");
+    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: 2,\n  [A], [], [B], [C]\n)");
   });
 
   test("line 8.9 (integer.not-positive, DS2-11): rows with no cells write no column count", () => {
@@ -1444,20 +1455,213 @@ describe("modelToTypst — the mapping", () => {
 });
 
 // ============================================================
+// Tables whose rows or spans do not fit (DS2-56, DS2-57, DS2-61)
+// ============================================================
+
+describe("modelToTypst — tables whose rows or spans do not fit (DS2-56, DS2-57, DS2-61)", () => {
+  // T3: table.cell-order — Typst places cells in order into the next free
+  // position. T4: DS2-56 — each row written full, with empty cells after its
+  // own; DS2-57 — a span that does not fit is cut, and recorded; DS2-61 — a
+  // column span above 1000 is written 1000, and recorded. The column count is
+  // made as before (construction.md line 8.9), from the spans after DS2-61.
+  // The models are survey-slice-5.md's M01 to M15; each cell then stands
+  // where the model has it.
+  const rs = (n: number): Partial<TableCellNode> => ({ rowSpan: n });
+  const cs = (n: number): Partial<TableCellNode> => ({ colSpan: n });
+  const T = (count: number, cells: string): string =>
+    `#table(\n  columns: ${count},\n  ${cells}\n)`;
+  const loss = (field: "colSpan" | "rowSpan", rule: string) => ({
+    where: "TableCellNode",
+    field,
+    rule,
+  });
+
+  test.each<[string, BodyNode, string]>([
+    [
+      "M01 a short first row",
+      table(row(cell("A")), row(cell("B"), cell("C")), row(cell("D"), cell("E"))),
+      T(2, "[A], [], [B], [C], [D], [E]"),
+    ],
+    [
+      "M02 a short middle row",
+      table(row(cell("A"), cell("B")), row(cell("C")), row(cell("D"), cell("E"))),
+      T(2, "[A], [B], [C], [], [D], [E]"),
+    ],
+    [
+      "M03 a short last row",
+      table(row(cell("A"), cell("B")), row(cell("C"), cell("D")), row(cell("E"))),
+      T(2, "[A], [B], [C], [D], [E], []"),
+    ],
+    [
+      "M04 two short rows",
+      table(row(cell("A"), cell("B")), row(cell("C")), row(cell("D"))),
+      T(2, "[A], [B], [C], [], [D], []"),
+    ],
+    [
+      "M05 every row as wide as the widest",
+      table(row(cell("A"), cell("B")), row(cell("C"), cell("D"))),
+      T(2, "[A], [B], [C], [D]"),
+    ],
+    [
+      "M06 a row short only by a held column",
+      table(row(cell("A", rs(2)), cell("B")), row(cell("C"))),
+      T(2, "table.cell(rowspan: 2)[A], [B], [C]"),
+    ],
+    [
+      "M07 a row short beyond a held column",
+      table(
+        row(cell("A", rs(2)), cell("B"), cell("C")),
+        row(cell("D")),
+        row(cell("E"), cell("F"), cell("G")),
+      ),
+      T(3, "table.cell(rowspan: 2)[A], [B], [C], [D], [], [E], [F], [G]"),
+    ],
+    [
+      "M11 a column span wider than every other row",
+      table(row(cell("A", cs(3))), row(cell("B"), cell("C"))),
+      T(3, "table.cell(colspan: 3)[A], [B], [C], []"),
+    ],
+    [
+      "M12 a column span wider than the row before",
+      table(row(cell("A"), cell("B")), row(cell("C", cs(3)))),
+      T(3, "[A], [B], [], table.cell(colspan: 3)[C]"),
+    ],
+    [
+      "M13 a short first row, then a span",
+      table(row(cell("A")), row(cell("B", cs(2)))),
+      T(2, "[A], [], table.cell(colspan: 2)[B]"),
+    ],
+  ])("DS2-56: %s is padded, with no loss", (_, t, w) => {
+    expect(emitted(doc([t]))).toEqual({ text: w, losses: [] });
+  });
+
+  // T4: DS2-57 — M08: D's span would cover B's held position; cut to 1, and a
+  // span of 1 is not written (construction.md line 8.8).
+  test("DS2-57: M08 a column span across a held column is cut to 1 (table.span-over-cell)", () => {
+    const t = table(row(cell("A"), cell("B", rs(2)), cell("C")), row(cell("D", cs(2))));
+    expect(emitted(doc([t]))).toEqual({
+      text: T(3, "[A], table.cell(rowspan: 2)[B], [C], [D], []"),
+      losses: [loss("colSpan", "table.span-over-cell")],
+    });
+  });
+
+  // T4: DS2-57 — M09: A's span is cut to the two rows of the table, C's to its own.
+  test("DS2-57: M09 two row spans past the last row are each cut (table.rowspan-rows)", () => {
+    const t = table(row(cell("A", rs(3)), cell("B")), row(cell("C", rs(2)), cell("D")));
+    expect(emitted(doc([t]))).toEqual({
+      text: T(3, "table.cell(rowspan: 2)[A], [B], [], [C], [D]"),
+      losses: [loss("rowSpan", "table.rowspan-rows"), loss("rowSpan", "table.rowspan-rows")],
+    });
+  });
+
+  test("DS2-57: M10 a row span past the last row is cut, and no row is added (table.rowspan-rows)", () => {
+    const t = table(row(cell("A", rs(3)), cell("B")), row(cell("C")));
+    expect(emitted(doc([t]))).toEqual({
+      text: T(2, "table.cell(rowspan: 2)[A], [B], [C]"),
+      losses: [loss("rowSpan", "table.rowspan-rows")],
+    });
+  });
+
+  test("DS2-57: a row span of the whole table is written as handed", () => {
+    const t = table(row(cell("A", rs(3)), cell("B")), row(cell("C")), row(cell("D")));
+    expect(emitted(doc([t]))).toEqual({
+      text: T(2, "table.cell(rowspan: 3)[A], [B], [C], [D]"),
+      losses: [],
+    });
+  });
+
+  // T4: DS2-56 — a table in a cell is placed and padded by the same rules.
+  test("DS2-56: M14 a table in a cell, its inner table's short first row padded", () => {
+    const inner: BodyNode = table(row(cell("A")), row(cell("B"), cell("C")));
+    const t = table(row({ spans: [], body: [inner] }));
+    expect(emitted(doc([t]))).toEqual({
+      text: T(1, `[${T(2, "[A], [], [B], [C]")}]`),
+      losses: [],
+    });
+  });
+
+  test("DS2-56: M15 a table in a cell, its inner table M13's shape", () => {
+    const inner: BodyNode = table(row(cell("A")), row(cell("B", cs(2))));
+    const t = table(row({ spans: [], body: [inner] }));
+    expect(emitted(doc([t]))).toEqual({
+      text: T(1, `[${T(2, "[A], [], table.cell(colspan: 2)[B]")}]`),
+      losses: [],
+    });
+  });
+
+  // T4: DS2-61 — however large the integer; DS2-40 is amended for the column span.
+  test.each([1000, 1001, 4294967295, 4294967296])(
+    "DS2-61: a column span of %p is written with 1000 columns at most",
+    (n) => {
+      const t = table(row(cell("A", cs(n))));
+      expect(emitted(doc([t]))).toEqual({
+        text: T(1000, "table.cell(colspan: 1000)[A]"),
+        losses: n > 1000 ? [loss("colSpan", "table.colspan-size")] : [],
+      });
+    },
+  );
+
+  test("DS2-61: a row of three cells that each span 1000 is 3000 columns wide", () => {
+    const t = table(row(cell("A", cs(1000)), cell("B", cs(1000)), cell("C", cs(1000))));
+    expect(emitted(doc([t]))).toEqual({
+      text: T(
+        3000,
+        "table.cell(colspan: 1000)[A], table.cell(colspan: 1000)[B], table.cell(colspan: 1000)[C]",
+      ),
+      losses: [],
+    });
+  });
+
+  // T4: DS2-11, R25 (1) — String(1e21) is 1e+21, which is not plain digits:
+  // the span is not written and counts as one column, as before.
+  test("DS2-61, R25 (1): a column span of 1e21 has no plain-digit text, so it is left out as before (integer.decimal)", () => {
+    const t = table(row(cell("A", cs(1e21)), cell("B")));
+    expect(emitted(doc([t]))).toEqual({
+      text: T(2, "[A], [B]"),
+      losses: [loss("colSpan", "integer.decimal")],
+    });
+  });
+
+  // T4: DS2-24, DS2-55 — the widths only when the first row gives one cell for each column.
+  test("DS2-55: a full first row with widths writes the widths", () => {
+    const t = table(
+      row(
+        cell("A", { cellStyle: { columnWidth: "1cm" } }),
+        cell("B", { cellStyle: { columnWidth: "2cm" } }),
+      ),
+      row(cell("C")),
+    );
+    expect(emitted(doc([t]))).toEqual({
+      text: "#table(\n  columns: (1cm, 2cm),\n  [A], [B], [C], []\n)",
+      losses: [],
+    });
+  });
+
+  test("DS2-55, DS2-56: a first row that is padded gives the count, and no loss for its width", () => {
+    const t = table(
+      row(cell("A", { cellStyle: { columnWidth: "1cm" } })),
+      row(cell("B"), cell("C")),
+    );
+    expect(emitted(doc([t]))).toEqual({ text: T(2, "[A], [], [B], [C]"), losses: [] });
+  });
+});
+
+// ============================================================
 // The bound on a length and a font size (DS2-60)
 // ============================================================
 
 describe("modelToTypst — the bound on a length and a font size (DS2-60)", () => {
   // T4: DS2-60 — 31 digits before the point is a value its context cannot
   // carry; DS2-11 — it is left out and counts as absent, the rest written as
-  // the construction says. The loss each records is in the serializer's tests.
+  // the construction says; R18 (3) — the loss names the row and the slot.
   const OVER = "1" + "0".repeat(30) + "in";
   const AT = "9".repeat(30) + "in";
 
   test("DS2-60: a page width over the bound is left out; the height is written", () => {
-    expect(modelToTypst(doc([], { width: OVER, height: "29.7cm" }))).toBe(
-      "#set page(height: 29.7cm)\n",
-    );
+    expect(emitted(doc([], { width: OVER, height: "29.7cm" }))).toEqual({
+      text: "#set page(height: 29.7cm)\n",
+      losses: [{ where: "PageLayout", field: "width", rule: "length.number" }],
+    });
   });
 
   test("DS2-60: a page width and height of 30 digits are written as handed", () => {
@@ -1467,13 +1671,17 @@ describe("modelToTypst — the bound on a length and a font size (DS2-60)", () =
   });
 
   test("DS2-60: a margin over the bound is left out; the other margins are written", () => {
-    expect(modelToTypst(doc([], { marginTop: OVER, marginLeft: "2cm" }))).toBe(
-      "#set page(margin: (left: 2cm))\n",
-    );
+    expect(emitted(doc([], { marginTop: OVER, marginLeft: "2cm" }))).toEqual({
+      text: "#set page(margin: (left: 2cm))\n",
+      losses: [{ where: "PageLayout", field: "marginTop", rule: "length.number" }],
+    });
   });
 
   test("DS2-60, DS2-11: #set page whose only value is over the bound is not written", () => {
-    expect(modelToTypst(doc([para("x")], { marginBottom: OVER }))).toBe("x");
+    expect(emitted(doc([para("x")], { marginBottom: OVER }))).toEqual({
+      text: "x",
+      losses: [{ where: "PageLayout", field: "marginBottom", rule: "length.number" }],
+    });
   });
 
   test("DS2-60, R22 (3): a column width over the bound is left out and its column gets 1fr", () => {
@@ -1483,17 +1691,25 @@ describe("modelToTypst — the bound on a length and a font size (DS2-60)", () =
         cell("B", { cellStyle: { columnWidth: "2cm" } }),
       ),
     );
-    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: (1fr, 2cm),\n  [A], [B]\n)");
+    expect(emitted(doc([t]))).toEqual({
+      text: "#table(\n  columns: (1fr, 2cm),\n  [A], [B]\n)",
+      losses: [{ where: "TableCellNode", field: "cellStyle.columnWidth", rule: "length.number" }],
+    });
   });
 
   test("DS2-60, DS2-11: #text whose only argument, a size of 10^30, is left out writes its body only", () => {
-    expect(inline({ text: "x", style: { fontSize: 1e30 } })).toBe("x");
+    expect(emitted(doc([p({ text: "x", style: { fontSize: 1e30 } })]))).toEqual({
+      text: "x",
+      losses: [{ where: "TextSpan", field: "style.fontSize", rule: "font-size.number" }],
+    });
   });
 
   test("DS2-60: a size of -10^30 is left out and the font is written", () => {
-    expect(inline({ text: "x", style: { fontSize: -1e30, fontFamily: "Serif" } })).toBe(
-      '#text(font: "Serif")[x]',
-    );
+    const span: InlineNode = { text: "x", style: { fontSize: -1e30, fontFamily: "Serif" } };
+    expect(emitted(doc([p(span)]))).toEqual({
+      text: '#text(font: "Serif")[x]',
+      losses: [{ where: "TextSpan", field: "style.fontSize", rule: "font-size.number" }],
+    });
   });
 
   test("DS2-60: a size of 9.9e29 is written", () => {
@@ -1557,7 +1773,9 @@ describe("modelToTypst — properties", () => {
     );
   });
 
-  test("line 8.9: with no spans the column count is the length of the widest row", () => {
+  // T4: DS2-56 — each row is then written full, with an empty cell for each
+  // column it leaves free.
+  test("line 8.9, DS2-56: with no spans the column count is the length of the widest row, and each row is padded to it", () => {
     fc.assert(
       fc.property(
         fc
@@ -1565,7 +1783,10 @@ describe("modelToTypst — properties", () => {
           .filter((ns) => Math.max(...ns) > 0),
         (lengths) => {
           const rows = lengths.map((n) => row(...Array.from({ length: n }, () => cell("x"))));
-          const cells = lengths.flatMap((n) => Array.from({ length: n }, () => "[x]")).join(", ");
+          const widest = Math.max(...lengths);
+          const cells = lengths
+            .flatMap((n) => Array.from({ length: widest }, (_, i) => (i < n ? "[x]" : "[]")))
+            .join(", ");
           expect(modelToTypst(doc([table(...rows)]))).toBe(
             `#table(\n  columns: ${Math.max(...lengths)},\n  ${cells}\n)`,
           );

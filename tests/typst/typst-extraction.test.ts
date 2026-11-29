@@ -157,9 +157,10 @@ describe("the file and its header (DS2-2, DS2-28; FA-1: an implementation row is
   });
 
   // T4: DS2-50 — one row added for two single spaces that meet: 53 + 1; DS2-58
-  // one for a block comment that starts a block after a list item: 54 + 1.
-  it("DS2-50, DS2-58: holds 55 rows", () => {
-    expect(data.rows.length).toBe(55);
+  // one for a block comment that starts a block after a list item: 54 + 1;
+  // DS2-56, DS2-57 and DS2-61 five for how a table places its cells: 55 + 5.
+  it("DS2-50, DS2-58, DS2-56, DS2-57, DS2-61: holds 60 rows", () => {
+    expect(data.rows.length).toBe(60);
   });
 });
 
@@ -551,9 +552,10 @@ describe("markup: calls that add only a style, between two lists (DS2-53)", () =
   });
 
   // T4: DS2-53 changes one row; DS2-54 needs none, since an empty list writes
-  // nothing. The one row added since is DS2-58's.
-  it("DS2-53, DS2-54: they add no row; with DS2-58's the extraction holds 55 rows", () => {
-    expect(data.rows.length).toBe(55);
+  // nothing. The rows added since are DS2-58's one and the five of DS2-56,
+  // DS2-57 and DS2-61.
+  it("DS2-53, DS2-54: they add no row; with the six added since the extraction holds 60 rows", () => {
+    expect(data.rows.length).toBe(60);
   });
 });
 
@@ -1042,6 +1044,102 @@ describe("positive integer: from 1 to 2^32 − 1 (DS2-11, DS2-40; P-9)", () => {
     expect(r.writer).toBe("leave-out");
     expect(r.writerWhen).toBe("above 2^32 − 1");
     expect(r.choice).toBe("DS2-40");
+  });
+});
+
+describe("table: how a table places its cells (DS2-56, DS2-57, DS2-61)", () => {
+  const RESOLVE = LIB + "layout/grid/resolve.rs";
+  const LAYOUTER = "crates/typst-layout/src/grid/layouter.rs";
+  const TABLE_ROWS = [
+    "table.cell-order",
+    "table.span-past-columns",
+    "table.span-over-cell",
+    "table.rowspan-rows",
+    "table.colspan-size",
+  ];
+
+  // T4: DS2-56, DS2-57, DS2-61 — rows on the cells' placement, beside the
+  // spans and the column count the positive-integer writer writes.
+  it.each(TABLE_ROWS)(
+    "%s is a positive-integer row on the whole value, written in other form",
+    (id) => {
+      const r = row(id);
+      expect(r.context).toBe("positive-integer");
+      expect(r.chars).toEqual([]);
+      expect(r.writer).toBe("other-form");
+    },
+  );
+
+  // T3: resolve.rs:1059, 2185-2215, 2314-2373 — cells in order into the next
+  // free position, never moved; 1512-1532 — a span marks what it covers;
+  // 1409-1410 — the index becomes a column and a row; 1467-1491, 1666-1700 —
+  // the positions left over are filled with empty cells.
+  it("DS2-56: table.cell-order says how cells are placed and what fills the rest, and cites the lines", () => {
+    const r = row("table.cell-order");
+    expect(r.when).toMatch(/into the first free position/);
+    expect(r.when).toMatch(/never looks at the cell's colspan/);
+    expect(r.when).toMatch(/a row span from above/);
+    expect(r.when).toMatch(/filled with empty cells/);
+    expect(cites(r, RESOLVE, 1059)).toBe(true);
+    expect(cites(r, RESOLVE, 2185, 2198)).toBe(true);
+    expect(cites(r, RESOLVE, 2207, 2215)).toBe(true);
+    expect(cites(r, RESOLVE, 2314, 2373)).toBe(true);
+    expect(cites(r, RESOLVE, 1409, 1410)).toBe(true);
+    expect(cites(r, RESOLVE, 1512, 1532)).toBe(true);
+    expect(cites(r, RESOLVE, 1467, 1491)).toBe(true);
+    expect(cites(r, RESOLVE, 1666, 1700)).toBe(true);
+  });
+
+  it("DS2-56: table.cell-order has writerWhen every row written full, choice DS2-56", () => {
+    const r = row("table.cell-order");
+    expect(r.writerWhen).toBe(
+      "every row is written full: after a row's own cells, one empty cell for each of its columns that no cell of its own and no row span from above covers",
+    );
+    expect(r.choice).toBe("DS2-56");
+    expect(r.effect).toMatch(/move/);
+  });
+
+  // T3: resolve.rs:1412-1418 — the colspan error; 1512-1530 — the overlap error.
+  it("DS2-57: table.span-past-columns is the colspan error of resolve.rs:1412-1418, with no writerWhen", () => {
+    const r = row("table.span-past-columns");
+    expect(r.effect).toMatch(/cell's colspan would cause it to exceed the available column\(s\)/);
+    expect(r.writerWhen).toBeUndefined();
+    expect(cites(r, RESOLVE, 1409, 1418)).toBe(true);
+  });
+
+  it("DS2-57: table.span-over-cell is the overlap error of resolve.rs:1512-1530, with no writerWhen", () => {
+    const r = row("table.span-over-cell");
+    expect(r.effect).toMatch(/cell would span a previously placed cell/);
+    expect(r.writerWhen).toBeUndefined();
+    expect(cites(r, RESOLVE, 1512, 1530)).toBe(true);
+  });
+
+  // T3: resolve.rs:710-714 — the rows are the larger of those given and those needed.
+  it("DS2-57: table.rowspan-rows says a row span past the last row adds rows; writerWhen the rows left", () => {
+    const r = row("table.rowspan-rows");
+    expect(r.when).toMatch(/the larger of the rows given and the rows needed/);
+    expect(r.writerWhen).toBe(
+      "a row span is at most the rows left in the table, from the cell's own row to the last",
+    );
+    expect(r.choice).toBe("DS2-57");
+    expect(cites(r, RESOLVE, 710, 714)).toBe(true);
+    expect(cites(r, RESOLVE, 1421, 1426)).toBe(true);
+  });
+
+  // T3: resolve.rs:1068-1084, 1421-1426, 1467-1491 — storage of columns × rows;
+  // layouter.rs:255-260, 269 — a width per column and a visit to every position.
+  it("DS2-61: table.colspan-size says what the grid allocates; writerWhen a column span of at most 1000", () => {
+    const r = row("table.colspan-size");
+    expect(r.when).toMatch(/one track for each column/);
+    expect(r.when).toMatch(/columns times rows/);
+    expect(r.writerWhen).toBe("a column span is at most 1000");
+    expect(r.choice).toBe("DS2-61");
+    expect(cites(r, RESOLVE, 1068, 1084)).toBe(true);
+    expect(cites(r, RESOLVE, 1421, 1426)).toBe(true);
+    expect(cites(r, RESOLVE, 1467, 1491)).toBe(true);
+    expect(cites(r, RESOLVE, 724, 730)).toBe(true);
+    expect(cites(r, LAYOUTER, 255, 260)).toBe(true);
+    expect(cites(r, LAYOUTER, 269)).toBe(true);
   });
 });
 

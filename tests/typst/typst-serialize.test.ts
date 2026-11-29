@@ -188,7 +188,7 @@ describe("a length or a font size over the bound (DS2-60; length.number, font-si
         kind: "table",
         columns: at(2, "columns"),
         widths: [at(OVER, "columnWidth"), at("2cm", "columnWidth")],
-        cells: [cell(p("a")), cell(p("b"))],
+        rows: [[cell(p("a")), cell(p("b"))]],
       }),
     );
     expect(r.text).toBe("#table(\n  columns: (1fr, 2cm),\n  [a], [b]\n)");
@@ -339,7 +339,7 @@ describe("a line start after a plain space (R26; markup.dash, markup.plus, marku
   );
 
   it("R26, DS2-50: a space at the start of a table cell is still a string, and the - after it is text", () => {
-    const b: Block = { kind: "table", columns: at(1, "columns"), cells: [cell(p(" - b"))] };
+    const b: Block = { kind: "table", columns: at(1, "columns"), rows: [[cell(p(" - b"))]] };
     expect(text(b)).toBe('#table(\n  columns: 1,\n  [#" "- b]\n)');
   });
 });
@@ -629,29 +629,34 @@ describe("newlines inside a heading (R8, R13, R14)", () => {
 // ─── Tables ────────────────────────────────────────────────────────────
 
 describe("tables (construction.md lines 8.8 to 8.10; R19 (4))", () => {
-  const table = (columns: number, cells: TableCell[], widths?: (string | undefined)[]): Block => ({
+  const table = (columns: number, rows: TableCell[][], widths?: (string | undefined)[]): Block => ({
     kind: "table",
     columns: at(columns, "columns"),
     ...(widths !== undefined
       ? { widths: widths.map((w) => (w === undefined ? undefined : at(w, "columnWidth"))) }
       : {}),
-    cells,
+    rows,
   });
 
   it("R19 (4): the table call on several lines, cells joined by a comma and a space", () => {
-    expect(text(table(2, [cell(p("a")), cell(p("b")), cell(p("c")), cell(p("d"))]))).toBe(
-      "#table(\n  columns: 2,\n  [a], [b], [c], [d]\n)",
-    );
+    expect(
+      text(
+        table(2, [
+          [cell(p("a")), cell(p("b"))],
+          [cell(p("c")), cell(p("d"))],
+        ]),
+      ),
+    ).toBe("#table(\n  columns: 2,\n  [a], [b], [c], [d]\n)");
   });
 
   it("length.table-column: a width tuple, with the fixed 1fr for a column with no width", () => {
-    expect(text(table(2, [cell(p("a")), cell(p("b"))], ["2cm", undefined]))).toBe(
+    expect(text(table(2, [[cell(p("a")), cell(p("b"))]], ["2cm", undefined]))).toBe(
       "#table(\n  columns: (2cm, 1fr),\n  [a], [b]\n)",
     );
   });
 
   it("DS2-11: widths that are all left out count as absent, so the count is written", () => {
-    const r = serialize(doc(table(2, [cell(p("a")), cell(p("b"))], ["5em", "auto"])));
+    const r = serialize(doc(table(2, [[cell(p("a")), cell(p("b"))]], ["5em", "auto"])));
     expect(r.text).toBe("#table(\n  columns: 2,\n  [a], [b]\n)");
     expect(r.losses).toEqual([
       { where: W, field: "columnWidth", rule: "length.unit-suffix" },
@@ -665,21 +670,189 @@ describe("tables (construction.md lines 8.8 to 8.10; R19 (4))", () => {
       rowspan: at(3, "rowSpan"),
       blocks: [p("a")],
     };
-    expect(text(table(2, [merged, { colspan: at(2, "colSpan"), blocks: [p("b")] }]))).toBe(
+    expect(
+      text(table(2, [[merged], [], [], [{ colspan: at(2, "colSpan"), blocks: [p("b")] }]])),
+    ).toBe(
       "#table(\n  columns: 2,\n  table.cell(colspan: 2, rowspan: 3)[a], table.cell(colspan: 2)[b]\n)",
     );
   });
 
   it("DS2-11: a span left out (integer.not-positive) is not written, and the cell is", () => {
-    const r = serialize(doc(table(1, [{ colspan: at(0, "colSpan"), blocks: [p("a")] }])));
+    const r = serialize(doc(table(1, [[{ colspan: at(0, "colSpan"), blocks: [p("a")] }]])));
     expect(r.text).toBe("#table(\n  columns: 1,\n  [a]\n)");
     expect(r.losses).toEqual([{ where: W, field: "colSpan", rule: "integer.not-positive" }]);
   });
 
   it("DS2-11: a column count left out (integer.not-positive) is not written", () => {
-    const r = serialize(doc(table(0, [cell(p("a"))])));
+    const r = serialize(doc(table(0, [[cell(p("a"))]])));
     expect(r.text).toBe("#table(\n  [a]\n)");
     expect(r.losses).toEqual([{ where: W, field: "columns", rule: "integer.not-positive" }]);
+  });
+
+  // ─── Placement (DS2-56, DS2-57, DS2-61) ──────────────────────────────
+  //
+  // T3: table.cell-order — cells go in order into the next free position; a
+  // position a row span from above holds is not free. T4: DS2-56 — a row is
+  // written full; DS2-57 — a span that does not fit is cut, and recorded;
+  // DS2-61 — a column span above 1000 is written 1000, and recorded.
+  const A = (blocks: Block, spans: { colspan?: number; rowspan?: number } = {}): TableCell => ({
+    ...(spans.colspan !== undefined ? { colspan: at(spans.colspan, "colSpan") } : {}),
+    ...(spans.rowspan !== undefined ? { rowspan: at(spans.rowspan, "rowSpan") } : {}),
+    blocks: [blocks],
+  });
+  const c = (s: string, spans?: { colspan?: number; rowspan?: number }): TableCell =>
+    A(p(s), spans);
+
+  it("DS2-56: a short row is followed by an empty cell for each column it leaves free; no loss", () => {
+    const r = serialize(doc(table(2, [[c("a")], [c("b"), c("c")]])));
+    expect(r.text).toBe("#table(\n  columns: 2,\n  [a], [], [b], [c]\n)");
+    expect(r.losses).toEqual([]);
+  });
+
+  it("DS2-56: every row short of the count is padded", () => {
+    expect(text(table(3, [[c("a")], [c("b")]]))).toBe(
+      "#table(\n  columns: 3,\n  [a], [], [], [b], [], []\n)",
+    );
+  });
+
+  it("DS2-56: a row with no cells is all empty cells", () => {
+    expect(text(table(2, [[c("a"), c("b")], []]))).toBe(
+      "#table(\n  columns: 2,\n  [a], [b], [], []\n)",
+    );
+  });
+
+  // T3: table.cell-order — Typst skips a position a row span holds, so a row
+  // short only by such a position is full.
+  it("DS2-56: a row short only by a column held from above gets no empty cell", () => {
+    expect(text(table(2, [[c("A", { rowspan: 2 }), c("B")], [c("C")]]))).toBe(
+      "#table(\n  columns: 2,\n  table.cell(rowspan: 2)[A], [B], [C]\n)",
+    );
+  });
+
+  it("DS2-56: a row short beyond a held column gets an empty cell for the free one", () => {
+    expect(
+      text(
+        table(3, [[c("A", { rowspan: 2 }), c("B"), c("C")], [c("D")], [c("E"), c("F"), c("G")]]),
+      ),
+    ).toBe(
+      "#table(\n  columns: 3,\n  table.cell(rowspan: 2)[A], [B], [C], [D], [], [E], [F], [G]\n)",
+    );
+  });
+
+  it("DS2-56: with widths written, the row is padded to the widths' count", () => {
+    expect(text(table(2, [[c("a")], [c("b"), c("c")]], ["1cm", "2cm"]))).toBe(
+      "#table(\n  columns: (1cm, 2cm),\n  [a], [], [b], [c]\n)",
+    );
+  });
+
+  // T4: DS2-11 — a count left out counts as absent: there is no count to place against.
+  it("DS2-11: with the count left out, no row is padded", () => {
+    const r = serialize(doc(table(0, [[c("a")], [c("b"), c("c")]])));
+    expect(r.text).toBe("#table(\n  [a], [b], [c]\n)");
+    expect(r.losses).toEqual([{ where: W, field: "columns", rule: "integer.not-positive" }]);
+  });
+
+  // T3: table.span-over-cell. T4: DS2-57, construction.md line 8.8 — cut to the
+  // free run, and a span of 1 is not written.
+  it("DS2-57: a column span across a held column is cut to the free run and recorded (table.span-over-cell)", () => {
+    const r = serialize(
+      doc(table(3, [[c("A"), c("B", { rowspan: 2 }), c("C")], [c("D", { colspan: 2 })]])),
+    );
+    expect(r.text).toBe(
+      "#table(\n  columns: 3,\n  [A], table.cell(rowspan: 2)[B], [C], [D], []\n)",
+    );
+    expect(r.losses).toEqual([{ where: W, field: "colSpan", rule: "table.span-over-cell" }]);
+  });
+
+  it("DS2-57: a column span cut over a held column keeps the columns before it", () => {
+    const r = serialize(
+      doc(
+        table(4, [
+          [c("A"), c("B"), c("C", { rowspan: 2 }), c("X")],
+          [c("D", { colspan: 3 }), c("E")],
+        ]),
+      ),
+    );
+    expect(r.text).toBe(
+      "#table(\n  columns: 4,\n  [A], [B], table.cell(rowspan: 2)[C], [X], table.cell(colspan: 2)[D], [E]\n)",
+    );
+    expect(r.losses).toEqual([{ where: W, field: "colSpan", rule: "table.span-over-cell" }]);
+  });
+
+  // T3: table.span-past-columns. A column held from above splits the row, so
+  // the second cell starts after it and its span runs past the row's end.
+  it("DS2-57: a column span past the row's end, the row split by a held column, is cut and recorded (table.span-past-columns)", () => {
+    const r = serialize(
+      doc(
+        table(3, [
+          [c("A"), c("B", { rowspan: 2 }), c("C")],
+          [c("D"), c("E", { colspan: 2 })],
+        ]),
+      ),
+    );
+    expect(r.text).toBe(
+      "#table(\n  columns: 3,\n  [A], table.cell(rowspan: 2)[B], [C], [D], [E]\n)",
+    );
+    expect(r.losses).toEqual([{ where: W, field: "colSpan", rule: "table.span-past-columns" }]);
+  });
+
+  // T3: table.rowspan-rows. T4: DS2-57.
+  it("DS2-57: a row span past the last row is cut to the rows left and recorded (table.rowspan-rows)", () => {
+    const r = serialize(doc(table(2, [[c("A", { rowspan: 3 }), c("B")], [c("C")]])));
+    expect(r.text).toBe("#table(\n  columns: 2,\n  table.cell(rowspan: 2)[A], [B], [C]\n)");
+    expect(r.losses).toEqual([{ where: W, field: "rowSpan", rule: "table.rowspan-rows" }]);
+  });
+
+  it("DS2-57: a row span of the whole table is written as handed", () => {
+    const r = serialize(doc(table(2, [[c("A", { rowspan: 2 }), c("B")], [c("C")]])));
+    expect(r.losses).toEqual([]);
+  });
+
+  it("DS2-57: a row span in the last row cut to 1 is not written (construction.md line 8.8)", () => {
+    const r = serialize(doc(table(1, [[c("A")], [c("B", { rowspan: 2 })]])));
+    expect(r.text).toBe("#table(\n  columns: 1,\n  [A], [B]\n)");
+    expect(r.losses).toEqual([{ where: W, field: "rowSpan", rule: "table.rowspan-rows" }]);
+  });
+
+  // T3: table.colspan-size. T4: DS2-61 — however large the integer.
+  it.each([1001, 4294967295, 4294967296, "99999999999999999999999"])(
+    "DS2-61: a column span of %p is written 1000 and recorded (table.colspan-size)",
+    (v) => {
+      const cell1: TableCell = { colspan: at(v as number, "colSpan"), blocks: [p("A")] };
+      const r = serialize(doc(table(1000, [[cell1]])));
+      expect(r.text).toBe("#table(\n  columns: 1000,\n  table.cell(colspan: 1000)[A]\n)");
+      expect(r.losses).toEqual([{ where: W, field: "colSpan", rule: "table.colspan-size" }]);
+    },
+  );
+
+  it("DS2-61: a column span of 1000 is written as handed", () => {
+    const r = serialize(doc(table(1000, [[c("A", { colspan: 1000 })]])));
+    expect(r.text).toBe("#table(\n  columns: 1000,\n  table.cell(colspan: 1000)[A]\n)");
+    expect(r.losses).toEqual([]);
+  });
+
+  // T4: DS2-61 — the cut of DS2-57 then applies to the result.
+  it("DS2-61, DS2-57: a column span limited to 1000 and then cut at the row's end is recorded twice", () => {
+    const r = serialize(doc(table(1000, [[c("X"), c("A", { colspan: 1001 })]])));
+    expect(r.text).toBe("#table(\n  columns: 1000,\n  [X], table.cell(colspan: 999)[A]\n)");
+    expect(r.losses).toEqual([
+      { where: W, field: "colSpan", rule: "table.colspan-size" },
+      { where: W, field: "colSpan", rule: "table.span-past-columns" },
+    ]);
+  });
+
+  // T4: DS2-11, R25 (1) — a span that is not plain digits is not written, as before.
+  it("DS2-11: a column span that is not plain digits is left out as before (integer.decimal)", () => {
+    const cell1: TableCell = { colspan: at(2.5, "colSpan"), blocks: [p("A")] };
+    const r = serialize(doc(table(2, [[cell1, c("B")]])));
+    expect(r.text).toBe("#table(\n  columns: 2,\n  [A], [B]\n)");
+    expect(r.losses).toEqual([{ where: W, field: "colSpan", rule: "integer.decimal" }]);
+  });
+
+  // The mapping counts the columns so that every cell has one; a tree whose
+  // row holds more cells than its count is not one the mapping builds.
+  it("a row that holds more cells than the table's columns throws", () => {
+    expect(() => text(table(1, [[c("a"), c("b")]]))).toThrow(/more cells than/);
   });
 });
 
@@ -745,7 +918,7 @@ describe("a list first inside a bracket (DS2-42, R14)", () => {
   });
 
   it("DS2-42: a list first in a table cell, with a nested level", () => {
-    const table: Block = { kind: "table", columns: at(1, "columns"), cells: [cell(nested())] };
+    const table: Block = { kind: "table", columns: at(1, "columns"), rows: [[cell(nested())]] };
     expect(text(table)).toBe("#table(\n  columns: 1,\n  [\n- x\n  - y]\n)");
   });
 
@@ -872,7 +1045,7 @@ describe("a bracket whose content is laid out by itself still counts (DS2-53, ma
   });
 
   it("DS2-53: a list first in a table cell right after a list of the same kind: marker form", () => {
-    const table: Block = { kind: "table", columns: at(1, "columns"), cells: [cell(list("b"))] };
+    const table: Block = { kind: "table", columns: at(1, "columns"), rows: [[cell(list("b"))]] };
     expect(text(list("a"), table)).toBe("- a\n\n#table(\n  columns: 1,\n  [\n- b]\n)");
   });
 });
@@ -948,7 +1121,7 @@ describe("a block that starts with a block comment, right after a list (DS2-58; 
     const b: Block = {
       kind: "table",
       columns: at(1, "columns"),
-      cells: [cell(list("a"), p(image("i"), "x"))],
+      rows: [[cell(list("a"), p(image("i"), "x"))]],
     };
     expect(text(b)).toBe("#table(\n  columns: 1,\n  [\n- a\n\n#[]/* [image: i] */x]\n)");
   });
@@ -1077,7 +1250,7 @@ describe("DS2-50 case 1: a single space at an edge is a string (markup.edge-spac
   });
 
   it("DS2-50: at the start and the end of a table cell's content", () => {
-    const table: Block = { kind: "table", columns: at(1, "columns"), cells: [cell(p(" XB "))] };
+    const table: Block = { kind: "table", columns: at(1, "columns"), rows: [[cell(p(" XB "))]] };
     expect(text(table)).toBe('#table(\n  columns: 1,\n  [#" "XB#" "]\n)');
   });
 

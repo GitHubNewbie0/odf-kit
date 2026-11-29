@@ -4,7 +4,7 @@
     "file": "typst-syntax.json",
     "extractor": {
       "name": "tools/extract-typst-syntax.mjs",
-      "version": "1.9.0"
+      "version": "1.10.0"
     },
     "authority": {
       "format": "Typst",
@@ -206,6 +206,11 @@
         "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-library/src/layout/grid/mod.rs",
         "sha256": "1191d3e9ba9692f741502f754f77b220726a36b7f77b93ec3dc1ad28c0f39e9b"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-library/src/layout/grid/resolve.rs",
+        "sha256": "de4e3e3bb128cc4b3273b1560798c4945daad153886121fb6fdb26ec2fa32883"
       },
       {
         "root": "spec/typst/v0.15.1/",
@@ -510,12 +515,12 @@
       }
     },
     "counts": {
-      "rows": 55,
+      "rows": 60,
       "perContext": {
         "string": 4,
         "bare-length": 8,
         "font-size": 3,
-        "positive-integer": 4,
+        "positive-integer": 9,
         "label": 2,
         "block-comment": 1,
         "line-comment": 1,
@@ -1543,6 +1548,205 @@
           "file": "library/core/src/num/uint_macros.rs",
           "lines": "51",
           "sha256": "42c8ab5622012f4ab34cc4007511c682190291cc8d4c8013a9a253290c2ccc7d"
+        }
+      ],
+      "kind": "T3"
+    },
+    {
+      "id": "table.cell-order",
+      "context": "positive-integer",
+      "chars": [],
+      "when": "cells with no x and no y are placed one at a time into the first free position, searched in row-major order from a counter that starts at 0 and moves past each placed cell (resolve.rs:1059, 2185-2198, 2207-2215); a position a placed cell covers, among them those a row span from above covers, holds an entry and is skipped (1512-1532, 2314-2373), and the search never looks at the cell's colspan; the index becomes the column and the row by the column count (1409-1410); positions left over, up to whole rows, are filled with empty cells (1467-1491, 1666-1700)",
+      "writerWhen": "every row is written full: after a row's own cells, one empty cell for each of its columns that no cell of its own and no row span from above covers",
+      "choice": "DS2-56",
+      "effect": "a row that fills fewer columns than the table has takes cells of the rows after it into its free positions, so every cell after it moves, unless it is the last row; a column span that then stands where it does not fit is an error (rows table.span-past-columns, table.span-over-cell)",
+      "writer": "other-form",
+      "source": [
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "1059",
+          "sha256": "258b550f0a3b613689dc1f12499fb335b9d5b024d036be0449c9045d7803e159"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "2185-2198",
+          "sha256": "2dd969d0eec3a1660479b053b91a5a9728b1389af24bfc46ac19857440865adf"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "2207-2215",
+          "sha256": "87918ea6f19f76783d84ab22ec51831ebe7c82791a99206185b90f854b532ae3"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "1512-1532",
+          "sha256": "a88a6be9c03a4327a02cf8440eeccc5392cd9ccd3e216116c00ff3ea154a6e8a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "2314-2373",
+          "sha256": "6440609ac40a7da0046b5daac78d2c5b36543a55f1669d82eeec3f851a91fa93"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "1409-1410",
+          "sha256": "6ab400c28195c3d24834f70729b50083ba60cbe2e0c9a36700ccd9a95dbe2efb"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "1467-1491",
+          "sha256": "63020bc68a0eb8b6f8ac9ba53ee96ade7c107ef33c77568168791ca400ad9a5a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "1666-1700",
+          "sha256": "dfc4587afdcc15adc0ba97186b83b45d2ce06d6c6539cd15ae94ab6406ac3b26"
+        }
+      ],
+      "kind": "T3"
+    },
+    {
+      "id": "table.span-past-columns",
+      "context": "positive-integer",
+      "chars": [],
+      "when": "a cell's colspan is greater than the columns from its column to the last one, its column being where the search put it (resolve.rs:1409-1412)",
+      "effect": "the error \"cell's colspan would cause it to exceed the available column(s)\", and the cell is not moved (1412-1418)",
+      "writer": "other-form",
+      "source": [
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "1409-1418",
+          "sha256": "04b56133590aa2b8f015d17eec072a3b232fdeee443629f800218abf1379c6af"
+        }
+      ],
+      "kind": "T3"
+    },
+    {
+      "id": "table.span-over-cell",
+      "context": "positive-integer",
+      "chars": [],
+      "when": "a position a cell's colspan and rowspan cover, other than the cell's own, already holds an entry, of a cell or of a span (resolve.rs:1512-1523)",
+      "effect": "the error \"cell would span a previously placed cell\", naming the column and the row, and the cell is not moved (1523-1530)",
+      "writer": "other-form",
+      "source": [
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "1512-1530",
+          "sha256": "07b0d7385e4b156d0b931c596f7a169dc27509d4cfb899518d2c0fd284e8ce18"
+        }
+      ],
+      "kind": "T3"
+    },
+    {
+      "id": "table.rowspan-rows",
+      "context": "positive-integer",
+      "chars": [],
+      "when": "a cell's rowspan reaches past the last row given: the positions are grown to hold the last one the cell covers, columns times (rowspan - 1) and colspan - 1 past its own (resolve.rs:1421-1426, 1467-1491), and the table has the larger of the rows given and the rows needed (710-714)",
+      "writerWhen": "a row span is at most the rows left in the table, from the cell's own row to the last",
+      "choice": "DS2-57",
+      "effect": "rows are added to the table, each of a size taken from the rows given or auto (720-722, 733-734), and their positions the span does not cover become empty cells (1666-1700)",
+      "writer": "other-form",
+      "source": [
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "1421-1426",
+          "sha256": "7cead6f52941a9789f488e0bef4e1a7fe199cbfb5b62202a38e9cfbf3c7a95fa"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "1467-1491",
+          "sha256": "63020bc68a0eb8b6f8ac9ba53ee96ade7c107ef33c77568168791ca400ad9a5a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "710-714",
+          "sha256": "c2cc5b99aa169305dbae7aab9117d6956175a2487f2d9077ba0983ebfc03f60a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "720-722",
+          "sha256": "a392276b636a60688833f109ffa1f39419b55e21600d4dffebc3d226221f5c38"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "733-734",
+          "sha256": "f69a23555290ca68ef705c7738a8ec0dbe598d7cd291a5f68b2eb232f4fe6bbd"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "1666-1700",
+          "sha256": "dfc4587afdcc15adc0ba97186b83b45d2ce06d6c6539cd15ae94ab6406ac3b26"
+        }
+      ],
+      "kind": "T3"
+    },
+    {
+      "id": "table.colspan-size",
+      "context": "positive-integer",
+      "chars": [],
+      "when": "the grid keeps one track for each column (grid/mod.rs:455-463; resolve.rs:724-730) and one entry for each position, columns times rows: the positions are allocated in whole rows (1068-1084) and grown to hold the last position each cell covers (1421-1426, 1467-1491); layout keeps a width for each column and visits every position (typst-layout grid/layouter.rs:255-260, 269)",
+      "writerWhen": "a column span is at most 1000",
+      "choice": "DS2-61",
+      "effect": "memory and time in proportion to the columns times the rows, so one cell's colspan, which sets the columns of every row, can ask for more memory than there is",
+      "writer": "other-form",
+      "source": [
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/mod.rs",
+          "lines": "455-463",
+          "sha256": "cc8fb04e9e6ef130215ba4f53ec400ea50f019daeb0297f6a2bf3c0ced5a004a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "724-730",
+          "sha256": "ab69ac2e2132cfc6fdece54348c69232ca387a303a0c37cfd1cb013f1ec68699"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "1068-1084",
+          "sha256": "2e24b20a4c155d00cc8a892a9bab6f2e646ddb095af6e3543fce4373d6fc7198"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "1421-1426",
+          "sha256": "7cead6f52941a9789f488e0bef4e1a7fe199cbfb5b62202a38e9cfbf3c7a95fa"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-library/src/layout/grid/resolve.rs",
+          "lines": "1467-1491",
+          "sha256": "63020bc68a0eb8b6f8ac9ba53ee96ade7c107ef33c77568168791ca400ad9a5a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/grid/layouter.rs",
+          "lines": "255-260",
+          "sha256": "4befd268e5e088b0d36b50a0352cb2a6f3d491e9f048c0b8214950942ae342f7"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-layout/src/grid/layouter.rs",
+          "lines": "269",
+          "sha256": "24fb06c940056e1e93e8346c2114e5c1553cadcf92e9b85b5dc02772e8fb2175"
         }
       ],
       "kind": "T3"

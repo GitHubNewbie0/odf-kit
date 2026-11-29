@@ -45,7 +45,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T4: bump on any change that alters the generated output.
-const EXTRACTOR_VERSION = "1.9.0";
+const EXTRACTOR_VERSION = "1.10.0";
 const EXTRACTOR_NAME = "tools/extract-typst-syntax.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -166,6 +166,7 @@ const DISTRIBUTE = "crates/typst-layout/src/flow/distribute.rs";
 const LAYOUTER = "crates/typst-layout/src/grid/layouter.rs";
 const PDF_CONVERT = "crates/typst-pdf/src/convert.rs";
 const PDF_UTIL = "crates/typst-pdf/src/util.rs";
+const RESOLVE = "crates/typst-library/src/layout/grid/resolve.rs";
 
 // Under spec/rust/1.95.0/.
 const CHAR_METHODS = "library/core/src/char/methods.rs";
@@ -608,6 +609,94 @@ const ROWS = [
       rs(UINT, "51"),
     ],
     basis: "DS2-11; DS2-40; P-9",
+  },
+  // T4: DS2-56, DS2-57, DS2-61 — how a table places its cells, beside the
+  // spans and the column count this context's writer writes.
+  {
+    id: "table.cell-order",
+    context: "positive-integer",
+    chars: [],
+    when: "cells with no x and no y are placed one at a time into the first free position, searched in row-major order from a counter that starts at 0 and moves past each placed cell (resolve.rs:1059, 2185-2198, 2207-2215); a position a placed cell covers, among them those a row span from above covers, holds an entry and is skipped (1512-1532, 2314-2373), and the search never looks at the cell's colspan; the index becomes the column and the row by the column count (1409-1410); positions left over, up to whole rows, are filled with empty cells (1467-1491, 1666-1700)",
+    writerWhen:
+      "every row is written full: after a row's own cells, one empty cell for each of its columns that no cell of its own and no row span from above covers",
+    choice: "DS2-56",
+    effect:
+      "a row that fills fewer columns than the table has takes cells of the rows after it into its free positions, so every cell after it moves, unless it is the last row; a column span that then stands where it does not fit is an error (rows table.span-past-columns, table.span-over-cell)",
+    writer: "other-form",
+    source: [
+      src(RESOLVE, "1059"),
+      src(RESOLVE, "2185-2198"),
+      src(RESOLVE, "2207-2215"),
+      src(RESOLVE, "1512-1532"),
+      src(RESOLVE, "2314-2373"),
+      src(RESOLVE, "1409-1410"),
+      src(RESOLVE, "1467-1491"),
+      src(RESOLVE, "1666-1700"),
+    ],
+    basis: "DS2-56",
+  },
+  {
+    id: "table.span-past-columns",
+    context: "positive-integer",
+    chars: [],
+    when: "a cell's colspan is greater than the columns from its column to the last one, its column being where the search put it (resolve.rs:1409-1412)",
+    effect:
+      "the error \"cell's colspan would cause it to exceed the available column(s)\", and the cell is not moved (1412-1418)",
+    writer: "other-form",
+    source: [src(RESOLVE, "1409-1418")],
+    basis: "DS2-57",
+  },
+  {
+    id: "table.span-over-cell",
+    context: "positive-integer",
+    chars: [],
+    when: "a position a cell's colspan and rowspan cover, other than the cell's own, already holds an entry, of a cell or of a span (resolve.rs:1512-1523)",
+    effect:
+      "the error \"cell would span a previously placed cell\", naming the column and the row, and the cell is not moved (1523-1530)",
+    writer: "other-form",
+    source: [src(RESOLVE, "1512-1530")],
+    basis: "DS2-57",
+  },
+  {
+    id: "table.rowspan-rows",
+    context: "positive-integer",
+    chars: [],
+    when: "a cell's rowspan reaches past the last row given: the positions are grown to hold the last one the cell covers, columns times (rowspan - 1) and colspan - 1 past its own (resolve.rs:1421-1426, 1467-1491), and the table has the larger of the rows given and the rows needed (710-714)",
+    writerWhen: "a row span is at most the rows left in the table, from the cell's own row to the last",
+    choice: "DS2-57",
+    effect:
+      "rows are added to the table, each of a size taken from the rows given or auto (720-722, 733-734), and their positions the span does not cover become empty cells (1666-1700)",
+    writer: "other-form",
+    source: [
+      src(RESOLVE, "1421-1426"),
+      src(RESOLVE, "1467-1491"),
+      src(RESOLVE, "710-714"),
+      src(RESOLVE, "720-722"),
+      src(RESOLVE, "733-734"),
+      src(RESOLVE, "1666-1700"),
+    ],
+    basis: "DS2-57",
+  },
+  {
+    id: "table.colspan-size",
+    context: "positive-integer",
+    chars: [],
+    when: "the grid keeps one track for each column (grid/mod.rs:455-463; resolve.rs:724-730) and one entry for each position, columns times rows: the positions are allocated in whole rows (1068-1084) and grown to hold the last position each cell covers (1421-1426, 1467-1491); layout keeps a width for each column and visits every position (typst-layout grid/layouter.rs:255-260, 269)",
+    writerWhen: "a column span is at most 1000",
+    choice: "DS2-61",
+    effect:
+      "memory and time in proportion to the columns times the rows, so one cell's colspan, which sets the columns of every row, can ask for more memory than there is",
+    writer: "other-form",
+    source: [
+      src(GRID, "455-463"),
+      src(RESOLVE, "724-730"),
+      src(RESOLVE, "1068-1084"),
+      src(RESOLVE, "1421-1426"),
+      src(RESOLVE, "1467-1491"),
+      src(LAYOUTER, "255-260"),
+      src(LAYOUTER, "269"),
+    ],
+    basis: "DS2-61",
   },
 
   // ── Label ───────────────────────────────────────────────────────────
