@@ -652,8 +652,12 @@ describe("a list after a list of the same kind (DS2-34, R19 (1), R19 (3))", () =
     expect(text(list("a"), list("b"))).toBe("- a\n\n#list([b])");
   });
 
+  // T4: DS2-58 — the paragraph starts with a block comment right after an
+  // item, so #[] stands before it; it is not counted as written for DS2-34.
   it("DS2-34: a comment between keeps them one list, so the second is in function form", () => {
-    expect(text(list("a"), p(image("x")), list("b"))).toBe("- a\n\n/* [image: x] */\n\n#list([b])");
+    expect(text(list("a"), p(image("x")), list("b"))).toBe(
+      "- a\n\n#[]/* [image: x] */\n\n#list([b])",
+    );
   });
 
   it("DS2-34: a label between keeps them one list, so the second is in function form", () => {
@@ -855,6 +859,137 @@ describe("an empty list writes nothing (DS2-54)", () => {
 });
 
 // ─── A single space (DS2-50; DS2-35, DS2-46, DS2-48 as its cases) ───────
+
+describe("a block that starts with a block comment, right after a list (DS2-58; markup.comment-after-list)", () => {
+  // T4: DS2-58 — a comment is trivia, so the item's column test is made at the
+  // token after it, right of the marker (markup.list-item-end); #[] at
+  // column 0 is not trivia and ends the item.
+  const LISTS: [string, Block, string][] = [
+    ["a bullet list", list("a"), "- a"],
+    ["a bullet list two deep", list(item("a", list("b"))), "- a\n  - b"],
+    [
+      "a bullet list three deep",
+      list(item("a", list(item("b", list("c"))))),
+      "- a\n  - b\n    - c",
+    ],
+    ["a numbered list", enumList("a"), "+ a"],
+    ["a numbered list two deep", enumList(item("a", enumList("b"))), "+ a\n  + b"],
+    [
+      "a numbered list three deep",
+      enumList(item("a", enumList(item("b", enumList("c"))))),
+      "+ a\n  + b\n    + c",
+    ],
+  ];
+  const FOLLOWING: [string, Block, string][] = [
+    ["text", p(image("i"), "x"), "/* [image: i] */x"],
+    ["an inline call", p(image("i"), strong("x")), "/* [image: i] */#strong[x]"],
+    ["a second placeholder", p(image("i"), image("j"), "x"), "/* [image: i] *//* [image: j] */x"],
+  ];
+  const CASES = LISTS.flatMap(([l, lb, lt]) =>
+    FOLLOWING.map(([f, fb, ft]) => [l, f, lb, fb, `${lt}\n\n#[]${ft}`] as const),
+  );
+
+  it.each(CASES)(
+    "DS2-58: after %s, a placeholder followed by %s gets #[] before the comment",
+    (_l, _f, lb, fb, w) => {
+      expect(text(lb, fb)).toBe(w);
+    },
+  );
+
+  it("DS2-58: inside a table cell, after a list in the same cell", () => {
+    const b: Block = {
+      kind: "table",
+      columns: at(1, "columns"),
+      cells: [cell(list("a"), p(image("i"), "x"))],
+    };
+    expect(text(b)).toBe("#table(\n  columns: 1,\n  [\n- a\n\n#[]/* [image: i] */x]\n)");
+  });
+
+  it("DS2-58: inside a footnote, after a list in the same footnote", () => {
+    expect(text(p("y", fn(list("a"), p(image("i"), "x"))))).toBe(
+      "y#footnote[\n- a\n\n#[]/* [image: i] */x]",
+    );
+  });
+
+  it("DS2-58: with a section between, its line comment and newline passed over", () => {
+    expect(text(list("a"), section("s", p(image("i"), "x")))).toBe(
+      "- a\n\n// Section: s\n#[]/* [image: i] */x",
+    );
+  });
+
+  it("DS2-58, DS2-54: with an empty list between, which writes nothing", () => {
+    const empty: Block = { kind: "list", ordered: false, items: [] };
+    expect(text(list("a"), empty, p(image("i"), "x"))).toBe("- a\n\n\n\n#[]/* [image: i] */x");
+  });
+
+  it("DS2-58: a node that writes nothing before the placeholder: the text still starts with the comment", () => {
+    expect(text(list("a"), p(nothing, image("i"), "x"))).toBe("- a\n\n#[]/* [image: i] */x");
+  });
+
+  // T4: DS2-58 — the condition does not hold.
+  it("DS2-58: no list before: no #[]", () => {
+    expect(text(p(image("i"), "x"))).toBe("/* [image: i] */x");
+  });
+
+  it("DS2-58: after a list in function form, whose ) was written last: no #[]", () => {
+    expect(text(list("a"), list("b"), p(image("i"), "x"))).toBe(
+      "- a\n\n#list([b])\n\n/* [image: i] */x",
+    );
+  });
+
+  it("DS2-58: after a list and then another paragraph: no #[]", () => {
+    expect(text(list("a"), p("y"), p(image("i"), "x"))).toBe("- a\n\ny\n\n/* [image: i] */x");
+  });
+
+  it("DS2-58: a paragraph that starts with text and holds the placeholder later: no #[]", () => {
+    expect(text(list("a"), p("x", image("i")))).toBe("- a\n\nx/* [image: i] */");
+  });
+
+  it("DS2-58: a paragraph in a tracked change's wrapper, which starts with #: no #[]", () => {
+    expect(text(list("a"), change("underline", p(image("i"), "x")))).toBe(
+      "- a\n\n#underline[/* [image: i] */x]",
+    );
+  });
+
+  it("DS2-58: a paragraph in #align(…)[…], which starts with #: no #[]", () => {
+    expect(text(list("a"), aligned("center", image("i"), "x"))).toBe(
+      "- a\n\n#align(center)[/* [image: i] */x]",
+    );
+  });
+
+  // T4: DS2-58 — the ruling's condition has no exception for what comes after
+  // the block, so a paragraph of placeholders only gets #[] too, last in its
+  // container or not.
+  it("DS2-58: a paragraph of placeholders only, the last block of its container, gets #[]", () => {
+    expect(text(list("a"), p(image("i")))).toBe("- a\n\n#[]/* [image: i] */");
+    expect(text(p("y", fn(list("a"), p(image("i")))))).toBe(
+      "y#footnote[\n- a\n\n#[]/* [image: i] */]",
+    );
+  });
+
+  // T4: DS2-58 — #[] is not something written for DS2-50 and DS2-34.
+  it("DS2-58, DS2-50: a space after the placeholder at the paragraph's start is still a string", () => {
+    expect(text(list("a"), p(image("i"), " x"))).toBe('- a\n\n#[]/* [image: i] */#" "x');
+  });
+
+  it("DS2-58, DS2-34: a list, a paragraph of placeholders only, a list of the same kind: the second in function form, as without #[]", () => {
+    expect(text(list("a"), p(image("i")), list("b"))).toBe(
+      "- a\n\n#[]/* [image: i] */\n\n#list([b])",
+    );
+  });
+
+  it("DS2-58, DS2-34: the same with two numbered lists", () => {
+    expect(text(enumList("a"), p(image("i")), enumList("b"))).toBe(
+      "+ a\n\n#[]/* [image: i] */\n\n#enum([b])",
+    );
+  });
+
+  // T4: DS2-58 — after #[] the line start is over, as after any expression,
+  // so a - after the comment is text (markup.dash's when).
+  it("DS2-58: after #[] the line start is over, so a - after the comment is not escaped", () => {
+    expect(text(list("a"), p(image("i"), "- x"))).toBe("- a\n\n#[]/* [image: i] */- x");
+  });
+});
 
 describe("DS2-50 case 1: a single space at an edge is a string (markup.edge-space)", () => {
   it("DS2-35: at the start and the end of a paragraph", () => {

@@ -352,6 +352,13 @@ export const ENGINE_RULES = {
     condition:
       "when a list in marker form is the first thing written inside a content block's [, a newline is written right after the [, and nested lists are indented two spaces per level from the start of the line",
   },
+  "markup.comment-after-list": {
+    context: "markup-text",
+    chars: [],
+    writer: "other-form",
+    condition:
+      "when a block's text would start with a block comment and the last thing written before it, passing over white space and line comments, is an item of a list in marker form, the writer writes #[] first",
+  },
   "markup.list-function-item": {
     context: "markup-text",
     chars: [],

@@ -156,9 +156,10 @@ describe("the file and its header (DS2-2, DS2-28; FA-1: an implementation row is
     expect(data.rows.length).toBeGreaterThan(0);
   });
 
-  // T4: DS2-50 — one row added for two single spaces that meet: 53 + 1.
-  it("DS2-50: holds 54 rows", () => {
-    expect(data.rows.length).toBe(54);
+  // T4: DS2-50 — one row added for two single spaces that meet: 53 + 1; DS2-58
+  // one for a block comment that starts a block after a list item: 54 + 1.
+  it("DS2-50, DS2-58: holds 55 rows", () => {
+    expect(data.rows.length).toBe(55);
   });
 });
 
@@ -549,9 +550,10 @@ describe("markup: calls that add only a style, between two lists (DS2-53)", () =
     expect(r.effect).toMatch(/underline or strike/);
   });
 
-  // T4: DS2-53 changes one row; DS2-54 needs none, since an empty list writes nothing.
-  it("DS2-53, DS2-54: the extraction still holds 54 rows", () => {
-    expect(data.rows.length).toBe(54);
+  // T4: DS2-53 changes one row; DS2-54 needs none, since an empty list writes
+  // nothing. The one row added since is DS2-58's.
+  it("DS2-53, DS2-54: they add no row; with DS2-58's the extraction holds 55 rows", () => {
+    expect(data.rows.length).toBe(55);
   });
 });
 
@@ -622,6 +624,78 @@ describe("markup: where a list item's body ends (DS2-42)", () => {
       "when a list in marker form is the first thing written inside a content block's [, a newline is written right after the [, and nested lists are indented two spaces per level from the start of the line",
     );
     expect(r.choice).toBe("DS2-42");
+  });
+});
+
+describe("markup: where a list item ends, after trivia (DS2-58)", () => {
+  // T3: parser.rs:1862-1878 — lex skips trivia and takes the column at the
+  // first token that is not; lexer.rs:66-71 — a column counts every character
+  // back to the newline, a comment's own included.
+  it("DS2-58: markup.list-item-end says the token tested is the first that is not trivia, a comment's characters counted", () => {
+    const r = row("markup.list-item-end");
+    expect(r.when).toMatch(/the token whose column is tested is the first that is not trivia/);
+    expect(r.when).toMatch(/a comment's characters count toward the column of what follows it/);
+    expect(cites(r, PARSER, 1862, 1878)).toBe(true);
+    expect(cites(r, LEXER, 66, 70)).toBe(true);
+  });
+
+  // T3: lexer.rs:142-145 — two newlines make a Parbreak; parser.rs:1584-1591 —
+  // only StopParBreak stops at one, and an item's RequireColumn tests the column.
+  it("DS2-58: markup.list-item-end says a blank line does not end an item", () => {
+    const r = row("markup.list-item-end");
+    expect(r.when).toMatch(/a blank line does not end an item/);
+    expect(cites(r, LEXER, 142, 145)).toBe(true);
+    expect(cites(r, PARSER, 1584, 1591)).toBe(true);
+  });
+
+  // T3: parser.rs:1831-1846 — leaving a mode restores the outer one and tests the pending token again.
+  it("DS2-58: markup.list-item-end says the outer marker is tested again when a nested item ends", () => {
+    const r = row("markup.list-item-end");
+    expect(r.when).toMatch(/tested again against the outer marker's column/);
+    expect(cites(r, PARSER, 1831, 1846)).toBe(true);
+  });
+
+  it("DS2-58: markup.list-item-end keeps its writerWhen and choice DS2-42", () => {
+    expect(row("markup.list-item-end").choice).toBe("DS2-42");
+  });
+
+  // T4: DS2-58 — the row for #[] before such a comment.
+  it("DS2-58: markup.comment-after-list is a markup-text row on the whole value, written in other form", () => {
+    const r = row("markup.comment-after-list");
+    expect(r.context).toBe("markup-text");
+    expect(r.chars).toEqual([]);
+    expect(r.writer).toBe("other-form");
+  });
+
+  it("DS2-58: markup.comment-after-list has writerWhen DS2-58's condition, choice DS2-58", () => {
+    const r = row("markup.comment-after-list");
+    expect(r.writerWhen).toBe(
+      "when a block's text would start with a block comment and the last thing written before it, passing over white space and line comments, is an item of a list in marker form, the writer writes #[] first",
+    );
+    expect(r.choice).toBe("DS2-58");
+  });
+
+  // T3: kind.rs:369-378 — a comment is trivia and # is not; parser.rs:116,
+  // 579-598, 713, 778-786 — # starts an embedded code expression and [ in code
+  // a content block; typst-eval code.rs:328-336, markup.rs:86 — it evaluates
+  // to the sequence of its empty markup.
+  it("DS2-58: markup.comment-after-list says why the comment keeps the item and #[] ends it, and cites the lines", () => {
+    const r = row("markup.comment-after-list");
+    expect(r.when).toMatch(/a comment is trivia/);
+    expect(r.when).toMatch(/to the right of the marker's column/);
+    expect(r.when).toMatch(/# is not trivia/);
+    expect(r.when).toMatch(/at column 0/);
+    expect(r.effect).toMatch(/deepest last item/);
+    expect(cites(r, KIND, 369, 378)).toBe(true);
+    expect(cites(r, PARSER, 1862, 1878)).toBe(true);
+    expect(cites(r, LEXER, 66, 71)).toBe(true);
+    expect(cites(r, PARSER, 1585, 1591)).toBe(true);
+    expect(cites(r, PARSER, 116)).toBe(true);
+    expect(cites(r, PARSER, 579, 598)).toBe(true);
+    expect(cites(r, PARSER, 713)).toBe(true);
+    expect(cites(r, PARSER, 778, 786)).toBe(true);
+    expect(cites(r, "crates/typst-eval/src/code.rs", 328, 336)).toBe(true);
+    expect(cites(r, EVAL_MARKUP, 86)).toBe(true);
   });
 });
 

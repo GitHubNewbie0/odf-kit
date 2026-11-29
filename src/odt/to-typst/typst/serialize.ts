@@ -12,7 +12,8 @@
  * document order, so what is left out is known. Then, as the output is laid
  * down left to right, each choice that depends on what has been written is
  * made from it: DS2-34 and DS2-53 (a list after a list), DS2-42 (a newline after [),
- * R3 (a newline after a line comment) and DS2-50 (a single space). Last, each
+ * R3 (a newline after a line comment), DS2-50 (a single space) and DS2-58 (#[]
+ * before a block comment that starts a block after a list item). Last, each
  * stretch of markup text is escaped from right to left, so that its writer
  * sees the two characters that follow it (R7).
  */
@@ -93,6 +94,9 @@ const PAGE_COUNTER = {
   current: "#context counter(page).display()", // construction.md line 8.1
   final: "#context counter(page).final().first()", // construction.md line 8.2
 } as const;
+
+/** An empty content block, an expression at the start of its line (row markup.comment-after-list; DS2-58). */
+const END_ITEM = "#[]";
 
 class Preparer {
   readonly losses: Loss[] = [];
@@ -455,9 +459,10 @@ function decideSpaces(range: readonly PInline[]): void {
 
 /**
  * What a written stretch counts as for DS2-34 and DS2-53: white space, a
- * comment, a label, a bracket of a call that adds only a style, or anything else.
+ * comment, a label, a bracket of a call that adds only a style, DS2-58's #[],
+ * which those rules and DS2-50 do not count as written, or anything else.
  */
-type Kind = "space" | "comment" | "label" | "style" | "other";
+type Kind = "space" | "comment" | "label" | "style" | "separator" | "other";
 
 type Token =
   | { readonly lit: string }
@@ -475,6 +480,8 @@ interface LitOptions {
   readonly opensBlock?: boolean;
   /** What follows is at a line start: right after a list or enum marker (parser.rs:185, 195). */
   readonly lineStartAfter?: boolean;
+  /** It is a line comment, which DS2-58 passes over. */
+  readonly lineComment?: boolean;
 }
 
 class Emitter {
@@ -492,6 +499,11 @@ class Emitter {
    */
   private lastList: "list" | "enum" | undefined;
   private onlyTrivia = false;
+  /**
+   * The last thing written, passing over white space and line comments, is an
+   * item of a list in marker form (DS2-58).
+   */
+  private afterMarkerItem = false;
 
   lit(text: string, kind: Kind = "other", options: LitOptions = {}): void {
     if (text === "") return;
@@ -504,6 +516,7 @@ class Emitter {
     this.justOpened = options.opensBlock === true;
     this.afterExpression = options.expression === true;
     if (kind === "other") this.onlyTrivia = false;
+    if (kind !== "space" && options.lineComment !== true) this.afterMarkerItem = false;
   }
 
   markup(text: string): void {
@@ -521,11 +534,12 @@ class Emitter {
     this.justOpened = false;
     this.afterExpression = false;
     this.onlyTrivia = false;
+    this.afterMarkerItem = false;
   }
 
   /** T4: R3 — a line comment is followed by a newline before anything else; none at the end. */
   lineComment(text: string): void {
-    this.lit(text, "comment");
+    this.lit(text, "comment", { lineComment: true });
     this.newlineDue = true;
   }
 
@@ -546,6 +560,9 @@ class Emitter {
     switch (block.k) {
       case "paragraph":
         if (block.open === undefined) {
+          // T4: DS2-58 — #[] at column 0 ends the item the comment would leave open.
+          if (this.afterMarkerItem && startsWithComment(block.inlines))
+            this.lit(END_ITEM, "separator", { expression: true });
           this.range(block.inlines);
         } else {
           this.lit(block.open, "other", { opensBlock: true });
@@ -628,6 +645,7 @@ class Emitter {
     }
     this.lastList = kind;
     this.onlyTrivia = true;
+    this.afterMarkerItem = !functionForm;
   }
 
   /** The inline content of a paragraph, a heading body or a list item's text. */
@@ -703,6 +721,15 @@ class Emitter {
     }
     return parts.join("");
   }
+}
+
+/** Whether the first inline of a block that writes anything is a block comment (DS2-58). */
+function startsWithComment(inlines: readonly PInline[]): boolean {
+  for (const x of inlines) {
+    if (x.k === "text" && x.pieces.length === 0) continue; // an empty text writes nothing
+    return x.k === "comment";
+  }
+  return false;
 }
 
 /** The last character of a non-empty text, by code point. */

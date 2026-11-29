@@ -45,7 +45,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T4: bump on any change that alters the generated output.
-const EXTRACTOR_VERSION = "1.7.0";
+const EXTRACTOR_VERSION = "1.8.0";
 const EXTRACTOR_NAME = "tools/extract-typst-syntax.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -1028,7 +1028,7 @@ const ROWS = [
     id: "markup.list-item-end",
     context: "markup-text",
     chars: [],
-    when: "a list or enum item starts only at a line start (parser.rs:119-121), and the start of a content block (782) and the place right after a marker (185, 195) each count as one; an item's body ends at a newline after which the next token's column is at or to the left of the column of the item's marker (182, 192, 1573-1591, 1854-1886); a column is the number of characters back to the most recent newline character in the raw text (lexer.rs:66-71, 1143-1152), and it is taken only in markup (parser.rs:1871-1874)",
+    when: "a list or enum item starts only at a line start (parser.rs:119-121), and the start of a content block (782) and the place right after a marker (185, 195) each count as one; an item's body ends at a newline after which the next token's column is at or to the left of the column of the item's marker (182, 192, 1573-1591, 1854-1886); a column is the number of characters back to the most recent newline character in the raw text (lexer.rs:66-71, 1143-1152), and it is taken only in markup (parser.rs:1871-1874); the token whose column is tested is the first that is not trivia: the parser skips the trivia and takes the column at that token (1862-1878), so a space or a comment at the start of a line never ends an item, and a comment's characters count toward the column of what follows it (lexer.rs:66-71); a blank line does not end an item: it is one paragraph-break token (lexer.rs:142-145), which stops only the mode that stops at a paragraph break, while an item's mode tests the column alone (parser.rs:1584-1591); when a nested item ends, the outer item's mode comes back and the pending token is tested again against the outer marker's column (1831-1846)",
     writerWhen:
       "when a list in marker form is the first thing written inside a content block's [, a newline is written right after the [, and nested lists are indented two spaces per level from the start of the line",
     choice: "DS2-42",
@@ -1045,8 +1045,39 @@ const ROWS = [
       src(PARSER, "1854-1886"),
       src(EVAL_MARKUP, "97-103"),
       src(REALIZE, "764-767"),
+      // T4: DS2-58 — what the row left out: the trivia, a blank line, the outer marker.
+      src(LEXER, "142-145"),
+      src(PARSER, "1831-1846"),
     ],
-    basis: "DS2-42",
+    basis: "DS2-42; DS2-58",
+  },
+  {
+    // T4: DS2-58 — a block comment first in a block, after a list item in marker form.
+    id: "markup.comment-after-list",
+    context: "markup-text",
+    chars: [],
+    when: "a block whose text starts with a block comment, right after an item of a list in marker form with nothing between but white space and line comments: a comment is trivia (kind.rs:369-378), so the token whose column the item's mode tests is the first one after the comment, and the comment's characters count toward its column (parser.rs:1862-1878; lexer.rs:66-71), which is then to the right of the marker's column, so the item does not end (parser.rs:1585-1591); a blank line between does not end it either (lexer.rs:142-145; parser.rs:1584-1591), and when a nested item ends the same token is tested against each outer marker in turn (1831-1846); # is not trivia: it starts an embedded code expression (parser.rs:116, 579-598), and a [ in code starts a content block (713, 778-786), so #[] written at the start of the line is the token tested, at column 0",
+    writerWhen:
+      "when a block's text would start with a block comment and the last thing written before it, passing over white space and line comments, is an item of a list in marker form, the writer writes #[] first",
+    choice: "DS2-58",
+    effect:
+      "without #[], the block's text goes into the deepest last item of the list; with it, the item and every item it is nested in end, since column 0 is at or to the left of every marker's column, and #[] evaluates to the content of its empty markup (typst-eval code.rs:328-336; markup.rs:86)",
+    writer: "other-form",
+    source: [
+      src(KIND, "369-378"),
+      src(PARSER, "1862-1878"),
+      src(LEXER, "66-71"),
+      src(PARSER, "1573-1591"),
+      src(LEXER, "142-145"),
+      src(PARSER, "1831-1846"),
+      src(PARSER, "116"),
+      src(PARSER, "579-598"),
+      src(PARSER, "713"),
+      src(PARSER, "778-786"),
+      src(EVAL_CODE, "328-336"),
+      src(EVAL_MARKUP, "86"),
+    ],
+    basis: "DS2-58",
   },
   {
     id: "markup.list-function-item",

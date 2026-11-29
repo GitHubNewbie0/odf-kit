@@ -4,7 +4,7 @@
     "file": "typst-syntax.json",
     "extractor": {
       "name": "tools/extract-typst-syntax.mjs",
-      "version": "1.7.0"
+      "version": "1.8.0"
     },
     "authority": {
       "format": "Typst",
@@ -470,7 +470,7 @@
       }
     },
     "counts": {
-      "rows": 54,
+      "rows": 55,
       "perContext": {
         "string": 4,
         "bare-length": 8,
@@ -479,7 +479,7 @@
         "label": 2,
         "block-comment": 1,
         "line-comment": 1,
-        "markup-text": 26,
+        "markup-text": 27,
         "heading-marker": 3,
         "identifier": 2
       }
@@ -3164,7 +3164,7 @@
       "id": "markup.list-item-end",
       "context": "markup-text",
       "chars": [],
-      "when": "a list or enum item starts only at a line start (parser.rs:119-121), and the start of a content block (782) and the place right after a marker (185, 195) each count as one; an item's body ends at a newline after which the next token's column is at or to the left of the column of the item's marker (182, 192, 1573-1591, 1854-1886); a column is the number of characters back to the most recent newline character in the raw text (lexer.rs:66-71, 1143-1152), and it is taken only in markup (parser.rs:1871-1874)",
+      "when": "a list or enum item starts only at a line start (parser.rs:119-121), and the start of a content block (782) and the place right after a marker (185, 195) each count as one; an item's body ends at a newline after which the next token's column is at or to the left of the column of the item's marker (182, 192, 1573-1591, 1854-1886); a column is the number of characters back to the most recent newline character in the raw text (lexer.rs:66-71, 1143-1152), and it is taken only in markup (parser.rs:1871-1874); the token whose column is tested is the first that is not trivia: the parser skips the trivia and takes the column at that token (1862-1878), so a space or a comment at the start of a line never ends an item, and a comment's characters count toward the column of what follows it (lexer.rs:66-71); a blank line does not end an item: it is one paragraph-break token (lexer.rs:142-145), which stops only the mode that stops at a paragraph break, while an item's mode tests the column alone (parser.rs:1584-1591); when a nested item ends, the outer item's mode comes back and the pending token is tested again against the outer marker's column (1831-1846)",
       "writerWhen": "when a list in marker form is the first thing written inside a content block's [, a newline is written right after the [, and nested lists are indented two spaces per level from the start of the line",
       "choice": "DS2-42",
       "effect": "a child whose marker is not to the right of its parent's marker is a sibling of the parent, not its child: two spaces from the start of the line give a sibling when the parent's marker stands after a [ in mid-line; a newline right after the [ is in the block's markup, since a content block keeps its edge trivia (parser.rs:777-785), a markup space becomes a space element (typst-eval markup.rs:97-103), and outside a paragraph a space element is dropped (typst-realize lib.rs:764-767)",
@@ -3223,6 +3223,103 @@
           "file": "crates/typst-realize/src/lib.rs",
           "lines": "764-767",
           "sha256": "17b52ad269a3e260955ea6f67718686d279c6789dd18975896b6339b10ab10b3"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/lexer.rs",
+          "lines": "142-145",
+          "sha256": "9953477ca417b0698934d97236f577bcd3e4d7860f708ed95146e29e2f991089"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1831-1846",
+          "sha256": "eb105eee9ec71b96f57f435a5848138174bdeb1b62422e3c2d9b449719654975"
+        }
+      ],
+      "kind": "T3"
+    },
+    {
+      "id": "markup.comment-after-list",
+      "context": "markup-text",
+      "chars": [],
+      "when": "a block whose text starts with a block comment, right after an item of a list in marker form with nothing between but white space and line comments: a comment is trivia (kind.rs:369-378), so the token whose column the item's mode tests is the first one after the comment, and the comment's characters count toward its column (parser.rs:1862-1878; lexer.rs:66-71), which is then to the right of the marker's column, so the item does not end (parser.rs:1585-1591); a blank line between does not end it either (lexer.rs:142-145; parser.rs:1584-1591), and when a nested item ends the same token is tested against each outer marker in turn (1831-1846); # is not trivia: it starts an embedded code expression (parser.rs:116, 579-598), and a [ in code starts a content block (713, 778-786), so #[] written at the start of the line is the token tested, at column 0",
+      "writerWhen": "when a block's text would start with a block comment and the last thing written before it, passing over white space and line comments, is an item of a list in marker form, the writer writes #[] first",
+      "choice": "DS2-58",
+      "effect": "without #[], the block's text goes into the deepest last item of the list; with it, the item and every item it is nested in end, since column 0 is at or to the left of every marker's column, and #[] evaluates to the content of its empty markup (typst-eval code.rs:328-336; markup.rs:86)",
+      "writer": "other-form",
+      "source": [
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/kind.rs",
+          "lines": "369-378",
+          "sha256": "00dc10fc55bae9adac76b46604f896140cec72bfee7806f0a5e78dedb702e0ec"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1862-1878",
+          "sha256": "8ce4ce3c181c7374f29b265634c0bc69579b8f3a929b982b4fd66637f6623af8"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/lexer.rs",
+          "lines": "66-71",
+          "sha256": "d34ae79c5e152d2c655e56ce67f31d13b4100d20cb8a08eebc2d70dcb63974a3"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1573-1591",
+          "sha256": "9d12ee5a62eb2dd84dc31061a9189b7d56d592f64beecf16c936fdd17831d0d2"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/lexer.rs",
+          "lines": "142-145",
+          "sha256": "9953477ca417b0698934d97236f577bcd3e4d7860f708ed95146e29e2f991089"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1831-1846",
+          "sha256": "eb105eee9ec71b96f57f435a5848138174bdeb1b62422e3c2d9b449719654975"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "116",
+          "sha256": "e61dafa5b3f07524c8ac3ab93f098b297b33dba38c49ff382420c612d89f557d"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "579-598",
+          "sha256": "424150e08d0e95a6d12224c1912e43124c2b84b14a39030214c3483acb24be0a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "713",
+          "sha256": "6ea93558915432bb4c9a8cc88296dd30db2301fdf7eaf0be3c77addcafe75868"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "778-786",
+          "sha256": "ade5f8e3c9fa0e1dc201471612edad41e3a0ce1683133dc0d7b89a6544a2fcb7"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-eval/src/code.rs",
+          "lines": "328-336",
+          "sha256": "7608147b571fa57fe3fc46c191c566d45b340b56eec5faeeda9ba08ec4922d1e"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-eval/src/markup.rs",
+          "lines": "86",
+          "sha256": "8c3e4cd27f9df0c07b4cee12dfedd031bd50cfdd55a8ef3bfee2430e94d2eba1"
         }
       ],
       "kind": "T3"
