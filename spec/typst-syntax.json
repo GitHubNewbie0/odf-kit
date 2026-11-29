@@ -4,7 +4,7 @@
     "file": "typst-syntax.json",
     "extractor": {
       "name": "tools/extract-typst-syntax.mjs",
-      "version": "1.6.0"
+      "version": "1.7.0"
     },
     "authority": {
       "format": "Typst",
@@ -1844,7 +1844,7 @@
       "chars": [
         "/"
       ],
-      "when": "the next character is / or * (lexer.rs:102-103; inside a run of text, 626), which also keeps http:// and https:// from starting a link (490-491); or at line start, followed by the end of the input, a character Rust's char::is_whitespace accepts, or the start of a comment, // or /* (517, 658-663; parser.rs:122)",
+      "when": "the next character is / or * (lexer.rs:102-103; inside a run of text, 626), which also keeps http:// and https:// from starting a link (490-491); or at line start, followed by the end of the input, a character Rust's char::is_whitespace accepts, or the start of a comment, // or /* (517, 658-663; parser.rs:122); a line start is where the parser's at_start holds: at the start of the markup and of a content block (parser.rs:40-47, 782), right after a list or enum marker (185, 195), and at a token with a newline among the trivia before it (50-61); markup_exprs hands at_start to the first expression and then sets it again from whether a newline came before the next token (50-61), so it holds until that expression; a space and a comment are trivia (kind.rs:369-378), which the parser skips before it takes the next token (parser.rs:1862-1869), so they do not end a line start; in markup a space is U+0020, a tab or one of the seven newline characters (lexer.rs:1135-1139)",
       "writerWhen": "the next character is / or *; or at line start, followed by the end of the input, U+0020, U+0009 to U+000D or any character above U+007F, or the start of a comment, // or /*",
       "choice": "DS2-39",
       "effect": "a line or block comment, a link, or a term-list marker",
@@ -1891,6 +1891,54 @@
           "file": "library/core/src/char/methods.rs",
           "lines": "893-898",
           "sha256": "bea1978dd009765640e99aea6bc2ff782b2c7fe28bdd0bd9419549afa7306e3a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "40-47",
+          "sha256": "0f0183a0935c8756e485b86759fd613549f2d4c6e43755467abd5de531310ceb"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "50-61",
+          "sha256": "523af381989f964b7ef0b875b39faa2654a9745bdea207337e2037be18022d73"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "185",
+          "sha256": "94e969f5b47f8e4578f1f3ef334fd5e20f3905bfa2fedf3a869f37f4c8978a97"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "195",
+          "sha256": "94e969f5b47f8e4578f1f3ef334fd5e20f3905bfa2fedf3a869f37f4c8978a97"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "782",
+          "sha256": "4d9a485cbd81b10fbc5034547f6b8a2858b7c380832a4c8a8af0765ee8224d23"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1862-1869",
+          "sha256": "1ff6ebc969446d5eabaac32a3543ab911def5b2b21b57da95512124d237a4ba1"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/kind.rs",
+          "lines": "369-378",
+          "sha256": "00dc10fc55bae9adac76b46604f896140cec72bfee7806f0a5e78dedb702e0ec"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/lexer.rs",
+          "lines": "1135-1139",
+          "sha256": "f32d3c57c676bbe36645dd241893ef05577d5d8d6b08b98e340b6262bd8fcf4f"
         }
       ],
       "kind": "T3"
@@ -1901,7 +1949,7 @@
       "chars": [
         "-"
       ],
-      "when": "next is - or ? (lexer.rs:496-498); or next is a character Rust's char::is_numeric accepts and the previous output character is not ASCII alphanumeric (499, 621-632; ast.rs:639-646); or at line start, followed by the end of the input, a character Rust's char::is_whitespace accepts, or the start of a comment, // or /* (515, 658-663; parser.rs:120)",
+      "when": "next is - or ? (lexer.rs:496-498); or next is a character Rust's char::is_numeric accepts and the previous output character is not ASCII alphanumeric (499, 621-632; ast.rs:639-646); or at line start, followed by the end of the input, a character Rust's char::is_whitespace accepts, or the start of a comment, // or /* (515, 658-663; parser.rs:120); a line start is where the parser's at_start holds: at the start of the markup and of a content block (parser.rs:40-47, 782), right after a list or enum marker (185, 195), and at a token with a newline among the trivia before it (50-61); markup_exprs hands at_start to the first expression and then sets it again from whether a newline came before the next token (50-61), so it holds until that expression; a space and a comment are trivia (kind.rs:369-378), which the parser skips before it takes the next token (parser.rs:1862-1869), so they do not end a line start; in markup a space is U+0020, a tab or one of the seven newline characters (lexer.rs:1135-1139)",
       "writerWhen": "next is - or ?; or next is an ASCII digit or any character above U+007F and the previous output character is not ASCII alphanumeric; or at line start, followed by the end of the input, U+0020, U+0009 to U+000D or any character above U+007F, or the start of a comment, // or /*",
       "choice": "DS2-38; DS2-39",
       "effect": "a shorthand (-- an en dash, --- an em dash, -? a soft hyphen, - before a digit U+2212) or a list marker",
@@ -1954,6 +2002,54 @@
           "file": "library/core/src/char/methods.rs",
           "lines": "893-898",
           "sha256": "bea1978dd009765640e99aea6bc2ff782b2c7fe28bdd0bd9419549afa7306e3a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "40-47",
+          "sha256": "0f0183a0935c8756e485b86759fd613549f2d4c6e43755467abd5de531310ceb"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "50-61",
+          "sha256": "523af381989f964b7ef0b875b39faa2654a9745bdea207337e2037be18022d73"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "185",
+          "sha256": "94e969f5b47f8e4578f1f3ef334fd5e20f3905bfa2fedf3a869f37f4c8978a97"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "195",
+          "sha256": "94e969f5b47f8e4578f1f3ef334fd5e20f3905bfa2fedf3a869f37f4c8978a97"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "782",
+          "sha256": "4d9a485cbd81b10fbc5034547f6b8a2858b7c380832a4c8a8af0765ee8224d23"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1862-1869",
+          "sha256": "1ff6ebc969446d5eabaac32a3543ab911def5b2b21b57da95512124d237a4ba1"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/kind.rs",
+          "lines": "369-378",
+          "sha256": "00dc10fc55bae9adac76b46604f896140cec72bfee7806f0a5e78dedb702e0ec"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/lexer.rs",
+          "lines": "1135-1139",
+          "sha256": "f32d3c57c676bbe36645dd241893ef05577d5d8d6b08b98e340b6262bd8fcf4f"
         }
       ],
       "kind": "T3"
@@ -1964,7 +2060,7 @@
       "chars": [
         "."
       ],
-      "when": "the next two characters are .. (lexer.rs:495, 628); or after ASCII digits at line start whose value an unsigned 64-bit integer holds, followed by the end of the input, a character Rust's char::is_whitespace accepts, or the start of a comment, // or /* (518, 564-573, 658-663; parser.rs:121)",
+      "when": "the next two characters are .. (lexer.rs:495, 628); or after ASCII digits at line start whose value an unsigned 64-bit integer holds, followed by the end of the input, a character Rust's char::is_whitespace accepts, or the start of a comment, // or /* (518, 564-573, 658-663; parser.rs:121); a line start is where the parser's at_start holds: at the start of the markup and of a content block (parser.rs:40-47, 782), right after a list or enum marker (185, 195), and at a token with a newline among the trivia before it (50-61); markup_exprs hands at_start to the first expression and then sets it again from whether a newline came before the next token (50-61), so it holds until that expression; a space and a comment are trivia (kind.rs:369-378), which the parser skips before it takes the next token (parser.rs:1862-1869), so they do not end a line start; in markup a space is U+0020, a tab or one of the seven newline characters (lexer.rs:1135-1139)",
       "writerWhen": "the next two characters are ..; or after ASCII digits at line start whose value an unsigned 64-bit integer holds, followed by the end of the input, U+0020, U+0009 to U+000D or any character above U+007F, or the start of a comment, // or /*",
       "choice": "DS2-39",
       "effect": "an ellipsis shorthand (ast.rs:639-646) or an enum marker",
@@ -2017,6 +2113,54 @@
           "file": "library/core/src/char/methods.rs",
           "lines": "893-898",
           "sha256": "bea1978dd009765640e99aea6bc2ff782b2c7fe28bdd0bd9419549afa7306e3a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "40-47",
+          "sha256": "0f0183a0935c8756e485b86759fd613549f2d4c6e43755467abd5de531310ceb"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "50-61",
+          "sha256": "523af381989f964b7ef0b875b39faa2654a9745bdea207337e2037be18022d73"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "185",
+          "sha256": "94e969f5b47f8e4578f1f3ef334fd5e20f3905bfa2fedf3a869f37f4c8978a97"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "195",
+          "sha256": "94e969f5b47f8e4578f1f3ef334fd5e20f3905bfa2fedf3a869f37f4c8978a97"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "782",
+          "sha256": "4d9a485cbd81b10fbc5034547f6b8a2858b7c380832a4c8a8af0765ee8224d23"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1862-1869",
+          "sha256": "1ff6ebc969446d5eabaac32a3543ab911def5b2b21b57da95512124d237a4ba1"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/kind.rs",
+          "lines": "369-378",
+          "sha256": "00dc10fc55bae9adac76b46604f896140cec72bfee7806f0a5e78dedb702e0ec"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/lexer.rs",
+          "lines": "1135-1139",
+          "sha256": "f32d3c57c676bbe36645dd241893ef05577d5d8d6b08b98e340b6262bd8fcf4f"
         }
       ],
       "kind": "T3"
@@ -2027,7 +2171,7 @@
       "chars": [
         "="
       ],
-      "when": "a run of = at line start, followed by the end of the input, a character Rust's char::is_whitespace accepts, or the start of a comment, // or /* (lexer.rs:511-514, 658-663; parser.rs:119)",
+      "when": "a run of = at line start, followed by the end of the input, a character Rust's char::is_whitespace accepts, or the start of a comment, // or /* (lexer.rs:511-514, 658-663; parser.rs:119); a line start is where the parser's at_start holds: at the start of the markup and of a content block (parser.rs:40-47, 782), right after a list or enum marker (185, 195), and at a token with a newline among the trivia before it (50-61); markup_exprs hands at_start to the first expression and then sets it again from whether a newline came before the next token (50-61), so it holds until that expression; a space and a comment are trivia (kind.rs:369-378), which the parser skips before it takes the next token (parser.rs:1862-1869), so they do not end a line start; in markup a space is U+0020, a tab or one of the seven newline characters (lexer.rs:1135-1139)",
       "writerWhen": "at line start",
       "choice": "DS2-19",
       "effect": "a heading marker; otherwise text (lexer.rs:513; parser.rs:126-130)",
@@ -2056,6 +2200,54 @@
           "file": "library/core/src/char/methods.rs",
           "lines": "893-898",
           "sha256": "bea1978dd009765640e99aea6bc2ff782b2c7fe28bdd0bd9419549afa7306e3a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "40-47",
+          "sha256": "0f0183a0935c8756e485b86759fd613549f2d4c6e43755467abd5de531310ceb"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "50-61",
+          "sha256": "523af381989f964b7ef0b875b39faa2654a9745bdea207337e2037be18022d73"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "185",
+          "sha256": "94e969f5b47f8e4578f1f3ef334fd5e20f3905bfa2fedf3a869f37f4c8978a97"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "195",
+          "sha256": "94e969f5b47f8e4578f1f3ef334fd5e20f3905bfa2fedf3a869f37f4c8978a97"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "782",
+          "sha256": "4d9a485cbd81b10fbc5034547f6b8a2858b7c380832a4c8a8af0765ee8224d23"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1862-1869",
+          "sha256": "1ff6ebc969446d5eabaac32a3543ab911def5b2b21b57da95512124d237a4ba1"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/kind.rs",
+          "lines": "369-378",
+          "sha256": "00dc10fc55bae9adac76b46604f896140cec72bfee7806f0a5e78dedb702e0ec"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/lexer.rs",
+          "lines": "1135-1139",
+          "sha256": "f32d3c57c676bbe36645dd241893ef05577d5d8d6b08b98e340b6262bd8fcf4f"
         }
       ],
       "kind": "T3"
@@ -2066,7 +2258,7 @@
       "chars": [
         "+"
       ],
-      "when": "at line start, followed by the end of the input, a character Rust's char::is_whitespace accepts, or the start of a comment, // or /* (lexer.rs:516, 658-663; parser.rs:121)",
+      "when": "at line start, followed by the end of the input, a character Rust's char::is_whitespace accepts, or the start of a comment, // or /* (lexer.rs:516, 658-663; parser.rs:121); a line start is where the parser's at_start holds: at the start of the markup and of a content block (parser.rs:40-47, 782), right after a list or enum marker (185, 195), and at a token with a newline among the trivia before it (50-61); markup_exprs hands at_start to the first expression and then sets it again from whether a newline came before the next token (50-61), so it holds until that expression; a space and a comment are trivia (kind.rs:369-378), which the parser skips before it takes the next token (parser.rs:1862-1869), so they do not end a line start; in markup a space is U+0020, a tab or one of the seven newline characters (lexer.rs:1135-1139)",
       "writerWhen": "at line start, followed by the end of the input, U+0020, U+0009 to U+000D or any character above U+007F, or the start of a comment, // or /*",
       "choice": "DS2-39",
       "effect": "an enum marker",
@@ -2095,6 +2287,54 @@
           "file": "library/core/src/char/methods.rs",
           "lines": "893-898",
           "sha256": "bea1978dd009765640e99aea6bc2ff782b2c7fe28bdd0bd9419549afa7306e3a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "40-47",
+          "sha256": "0f0183a0935c8756e485b86759fd613549f2d4c6e43755467abd5de531310ceb"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "50-61",
+          "sha256": "523af381989f964b7ef0b875b39faa2654a9745bdea207337e2037be18022d73"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "185",
+          "sha256": "94e969f5b47f8e4578f1f3ef334fd5e20f3905bfa2fedf3a869f37f4c8978a97"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "195",
+          "sha256": "94e969f5b47f8e4578f1f3ef334fd5e20f3905bfa2fedf3a869f37f4c8978a97"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "782",
+          "sha256": "4d9a485cbd81b10fbc5034547f6b8a2858b7c380832a4c8a8af0765ee8224d23"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/parser.rs",
+          "lines": "1862-1869",
+          "sha256": "1ff6ebc969446d5eabaac32a3543ab911def5b2b21b57da95512124d237a4ba1"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/kind.rs",
+          "lines": "369-378",
+          "sha256": "00dc10fc55bae9adac76b46604f896140cec72bfee7806f0a5e78dedb702e0ec"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/lexer.rs",
+          "lines": "1135-1139",
+          "sha256": "f32d3c57c676bbe36645dd241893ef05577d5d8d6b08b98e340b6262bd8fcf4f"
         }
       ],
       "kind": "T3"

@@ -470,6 +470,38 @@ describe("markup writer (construction.md 5.8; DS2-19, R1, R2, R7, R11)", () => {
     expect(md("a + b")).toBe("a + b");
   });
 
+  // T4: R26 — a line start is kept over plain spaces: Typst's parser holds
+  // at_start until the first expression of the line, and a space is trivia
+  // (the five line-start rows' when). The spaces stay plain.
+  it.each([
+    [" - b", " \\- b", "markup.dash"],
+    ["  - b", "  \\- b", "markup.dash"],
+    [" + b", " \\+ b", "markup.plus"],
+    [" = b", " \\= b", "markup.equals"],
+    [" =b", " \\=b", "markup.equals"],
+    [" / b", " \\/ b", "markup.slash"],
+    [" / a: b", " \\/ a: b", "markup.slash"],
+    [" 1. b", " 1\\. b", "markup.dot"],
+    [" 12. b", " 12\\. b", "markup.dot"],
+  ])("R26: at line start after plain spaces, %j is written %j (%s)", (v, w) => {
+    expect(md(v, LINE)).toBe(w);
+  });
+
+  // T4: R26 — only U+0020 keeps the line start; any other character before the
+  // marker is text, which ends it (lexer.rs:1135-1139: in markup a space is
+  // U+0020, a tab or a newline character, and the serializer rewrites the last two).
+  it("R26: a marker after text, or after a no-break space, at line start is not at line start", () => {
+    expect(md("a - b", LINE)).toBe("a - b");
+    expect(md(" x - b", LINE)).toBe(" x - b");
+    expect(md("\u00a0- b", LINE)).toBe("\u00a0- b");
+    expect(md(" a. b", LINE)).toBe(" a. b");
+  });
+
+  it("R26: plain spaces before a marker that is not at line start change nothing", () => {
+    expect(md(" - b")).toBe(" - b");
+    expect(md(" 1. b")).toBe(" 1. b");
+  });
+
   // T4: DS2-20, R6 — the first character after an embedded expression.
   it.each(["(", ".", ";"])(
     "DS2-20, R6, markup.after-expression: %s first after an embedded expression is escaped",

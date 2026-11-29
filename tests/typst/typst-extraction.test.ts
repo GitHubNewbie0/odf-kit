@@ -438,6 +438,53 @@ describe("markup: white space after a marker (R2, DS2-39)", () => {
   });
 });
 
+describe("markup: what a line start is, and what keeps it (R26)", () => {
+  const LINE_START_ROWS = [
+    "markup.slash",
+    "markup.dash",
+    "markup.dot",
+    "markup.equals",
+    "markup.plus",
+  ];
+
+  // T3: parser.rs:50-61 — markup_exprs passes at_start to the first expression
+  // and then sets it from whether a newline came before the next token, which
+  // lex takes after skipping trivia (1862-1869); kind.rs:369-378 — a space and
+  // a comment are trivia.
+  it.each(LINE_START_ROWS)(
+    "R26: %s says that a line start holds until the first expression, and that spaces and comments are trivia",
+    (id) => {
+      const r = row(id);
+      expect(r.when).toMatch(/a line start is where the parser's at_start holds/);
+      expect(r.when).toMatch(/until that expression/);
+      expect(r.when).toMatch(/a space and a comment are trivia \(kind\.rs:369-378\)/);
+      expect(r.when).toMatch(/so they do not end a line start/);
+      expect(r.when).toMatch(
+        /in markup a space is U\+0020, a tab or one of the seven newline characters \(lexer\.rs:1135-1139\)/,
+      );
+    },
+  );
+
+  it.each(LINE_START_ROWS)("R26: %s cites the lines that say what a line start is", (id) => {
+    const r = row(id);
+    expect(cites(r, PARSER, 40, 47)).toBe(true); // markup
+    expect(cites(r, PARSER, 50, 61)).toBe(true); // markup_exprs
+    expect(cites(r, PARSER, 119, 122)).toBe(true); // the markers, each if at_start
+    expect(cites(r, PARSER, 185)).toBe(true); // after a list marker
+    expect(cites(r, PARSER, 195)).toBe(true); // after an enum marker
+    expect(cites(r, PARSER, 782)).toBe(true); // a content block
+    expect(cites(r, PARSER, 1862, 1869)).toBe(true); // lex skips trivia
+    expect(cites(r, KIND, 369, 378)).toBe(true);
+    expect(cites(r, LEXER, 1135, 1139)).toBe(true);
+  });
+
+  // T4: R26 — the writer now holds the line start as the source does, so no
+  // row's writerWhen changes in words and none names R26.
+  it.each(LINE_START_ROWS)("R26: %s keeps its writerWhen and its choice", (id) => {
+    expect(row(id).choice).not.toMatch(/R26/);
+  });
+});
+
 describe("markup: two lists of the same kind (DS2-34)", () => {
   // T4: DS2-34 — Typst's grouping rule for lists, typst-realize lib.rs:1104-1121.
   it("DS2-34: markup.list-after-list states the grouping rule and cites typst-realize", () => {

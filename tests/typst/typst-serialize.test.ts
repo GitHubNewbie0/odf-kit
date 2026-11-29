@@ -228,6 +228,74 @@ describe("line start (construction.md 5.8; markup.list-item-end)", () => {
   });
 });
 
+describe("a line start after a plain space (R26; markup.dash, markup.plus, markup.equals, markup.slash, markup.dot)", () => {
+  // T4: R26 — the line start of a call's [ (parser.rs:782) is kept over a
+  // plain space, which is trivia, so the marker after it is escaped as its row
+  // says. DS2-50: in mid-paragraph the space is plain, since its neighbours
+  // past the call's bracket are text.
+  const MARKERS: [string, string][] = [
+    [" - b", " \\- b"], // markup.dash
+    [" + b", " \\+ b"], // markup.plus
+    [" = b", " \\= b"], // markup.equals
+    [" / b", " \\/ b"], // markup.slash
+    [" 1. b", " 1\\. b"], // markup.dot
+    [" / a: b", " \\/ a: b"], // markup.slash, a term item's form
+  ];
+
+  it.each(MARKERS)("R26: #strong[ with the body %j is written %j inside it", (v, w) => {
+    expect(text(p("a", strong(v), "c"))).toBe(`a#strong[${w}]c`);
+  });
+
+  it.each(MARKERS)("R26: #emph[ with the body %j is written %j inside it", (v, w) => {
+    expect(text(p("a", emph(v), "c"))).toBe(`a#emph[${w}]c`);
+  });
+
+  it.each(MARKERS)("R26: #link(…)[ with the body %j is written %j inside it", (v, w) => {
+    expect(text(p("a", link("u", v), "c"))).toBe(`a#link("u")[${w}]c`);
+  });
+
+  it.each(MARKERS)("R26: a call nested in a call, the body %j written %j", (v, w) => {
+    expect(text(p("a", strong(emph(v)), "c"))).toBe(`a#strong[#emph[${w}]]c`);
+  });
+
+  it("R26: inside a heading, a call's body that starts with a space and - is escaped", () => {
+    expect(text(h(1, "a", emph(" - b")))).toBe("= a#emph[ \\- b]");
+  });
+
+  // T3: kind.rs:369-378 — a comment is trivia too, on either side of the space.
+  it("R26: a comment between the [ and the space keeps the line start", () => {
+    expect(text(p("a", strong(image("i"), " - b")))).toBe("a#strong[/* [image: i] */ \\- b]");
+  });
+
+  it("R26: a comment between the space and the marker keeps the line start", () => {
+    expect(text(p("a", strong(" ", image("i"), "- b")))).toBe("a#strong[ /* [image: i] */\\- b]");
+  });
+
+  // T4: R26 — what does not change.
+  it("R26: a marker after a space in the middle of plain text is written as it is", () => {
+    expect(text(p("a - b"))).toBe("a - b");
+  });
+
+  // T4: DS2-50 — a space at the start of these is a string, an expression,
+  // which ends the line start, so the marker after it is text.
+  it.each<[string, Block, string]>([
+    ["a paragraph", p(" - b"), '#" "- b'],
+    ["a heading", h(1, " - b"), '= #" "- b'],
+    ["a list item", list(" - b"), '- #" "- b'],
+    ["a footnote", p("x", fn(p(" - b"))), 'x#footnote[#" "- b]'],
+  ])(
+    "R26, DS2-50: a space at the start of %s is still a string, and the - after it is text",
+    (_, b, w) => {
+      expect(text(b)).toBe(w);
+    },
+  );
+
+  it("R26, DS2-50: a space at the start of a table cell is still a string, and the - after it is text", () => {
+    const b: Block = { kind: "table", columns: at(1, "columns"), cells: [cell(p(" - b"))] };
+    expect(text(b)).toBe('#table(\n  columns: 1,\n  [#" "- b]\n)');
+  });
+});
+
 describe("after an embedded expression (DS2-20, markup.after-expression)", () => {
   // T4: DS2-20 — construction.md 9.1's example with strong in place of underline.
   it("DS2-20: a . right after a call's ] is escaped", () => {

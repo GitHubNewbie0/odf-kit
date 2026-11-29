@@ -516,7 +516,8 @@ class Emitter {
       afterExpression: this.afterExpression,
     });
     this.last = lastChar(text);
-    this.lineStart = false;
+    // T4: R26 — plain spaces are trivia, which keeps the line start (kind.rs:369-378).
+    if (!/^ +$/.test(text)) this.lineStart = false;
     this.justOpened = false;
     this.afterExpression = false;
     this.onlyTrivia = false;

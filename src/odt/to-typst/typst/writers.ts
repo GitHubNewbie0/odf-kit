@@ -287,7 +287,7 @@ const isWideSpace = (c: string): boolean => {
 /**
  * Markup text, each character escaped with \ only where its row says it is
  * significant (DS2-19), with R1, R2, R11, DS2-20, DS2-38 and DS2-39 as the
- * rows' writerWhen state them. An escape reads back as the character itself
+ * rows' writerWhen state them, and a line start as their when states it (R26). An escape reads back as the character itself
  * (markup.backslash), so every text is carried. The text has no newline
  * character or tab: the serializer rewrites those first (DS2-16, DS2-17,
  * DS2-37).
@@ -296,7 +296,12 @@ export function writeMarkup(value: string, ctx: MarkupContext, out: Out): WriteR
   const chars = Array.from(asText(value));
   const all = chars.concat(Array.from(ctx.next).slice(0, 2));
   const before = Array.from(ctx.prev).at(-1);
-  let leadingDigits = 0;
+  // T4: R26 — a line start is kept over the plain spaces that open the text:
+  // a space is trivia, which does not end it (the line-start rows' when). The
+  // writer writes U+0020 as it is, so each one before a character is plain.
+  let leadingSpaces = 0;
+  while (chars[leadingSpaces] === " ") leadingSpaces++;
+  let leadingDigits = leadingSpaces;
   while (isAsciiDigit(chars[leadingDigits])) leadingDigits++;
 
   let text = "";
@@ -305,7 +310,7 @@ export function writeMarkup(value: string, ctx: MarkupContext, out: Out): WriteR
     const prev = i > 0 ? chars[i - 1] : before;
     const n1 = all[i + 1];
     const n2 = all[i + 2];
-    const atLineStart = ctx.lineStart && i === 0;
+    const atLineStart = ctx.lineStart && i === leadingSpaces;
     // T3: space_or_end (lexer.rs:658-663), with DS2-39's wider white space.
     const spaceOrEnd =
       n1 === undefined || isWideSpace(n1) || (n1 === "/" && (n2 === "/" || n2 === "*"));
@@ -329,8 +334,8 @@ export function writeMarkup(value: string, ctx: MarkupContext, out: Out): WriteR
             (n1 === "." && n2 === ".") ||
             (ctx.lineStart &&
               i === leadingDigits &&
-              i > 0 &&
-              BigInt(chars.slice(0, i).join("")) <= MAX_U64 &&
+              i > leadingSpaces &&
+              BigInt(chars.slice(leadingSpaces, i).join("")) <= MAX_U64 &&
               spaceOrEnd);
           break;
         case "=": // markup.equals; R11

@@ -45,7 +45,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T4: bump on any change that alters the generated output.
-const EXTRACTOR_VERSION = "1.6.0";
+const EXTRACTOR_VERSION = "1.7.0";
 const EXTRACTOR_NAME = "tools/extract-typst-syntax.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -225,6 +225,23 @@ const WRITER_SPACE_OR_END = SPACE_OR_END.replace(
 // Rust 1.95.0's char::is_whitespace: U+0020 and U+0009 to U+000D, or a
 // character above U+007F in its White_Space table.
 const IS_WHITESPACE_SOURCE = rs(CHAR_METHODS, "893-898");
+
+// T4: R26 — what a line start is and what keeps it, for the five rows whose
+// condition is "at line start": the parser hands at_start to the first
+// expression of the line, and the spaces and comments before that expression
+// are trivia, skipped before the next token is taken.
+const LINE_START =
+  "a line start is where the parser's at_start holds: at the start of the markup and of a content block (parser.rs:40-47, 782), right after a list or enum marker (185, 195), and at a token with a newline among the trivia before it (50-61); markup_exprs hands at_start to the first expression and then sets it again from whether a newline came before the next token (50-61), so it holds until that expression; a space and a comment are trivia (kind.rs:369-378), which the parser skips before it takes the next token (parser.rs:1862-1869), so they do not end a line start; in markup a space is U+0020, a tab or one of the seven newline characters (lexer.rs:1135-1139)";
+const LINE_START_SOURCE = [
+  src(PARSER, "40-47"),
+  src(PARSER, "50-61"),
+  src(PARSER, "185"),
+  src(PARSER, "195"),
+  src(PARSER, "782"),
+  src(PARSER, "1862-1869"),
+  src(KIND, "369-378"),
+  src(LEXER, "1135-1139"),
+];
 
 // The arguments the positive-integer writer writes into, each declared
 // NonZeroUsize: a table's columns, through TrackSizings' count arm; a table
@@ -715,7 +732,7 @@ const ROWS = [
     id: "markup.slash",
     context: "markup-text",
     chars: ["/"],
-    when: `the next character is / or * (lexer.rs:102-103; inside a run of text, 626), which also keeps http:// and https:// from starting a link (490-491); or at line start, followed by ${SPACE_OR_END} (517, 658-663; parser.rs:122)`,
+    when: `the next character is / or * (lexer.rs:102-103; inside a run of text, 626), which also keeps http:// and https:// from starting a link (490-491); or at line start, followed by ${SPACE_OR_END} (517, 658-663; parser.rs:122); ${LINE_START}`,
     writerWhen: `the next character is / or *; or at line start, followed by ${WRITER_SPACE_OR_END}`,
     choice: "DS2-39",
     effect: "a line or block comment, a link, or a term-list marker",
@@ -728,14 +745,15 @@ const ROWS = [
       src(LEXER, "658-663"),
       src(PARSER, "119-130"),
       IS_WHITESPACE_SOURCE,
+      ...LINE_START_SOURCE,
     ],
-    basis: "R2; DS2-39",
+    basis: "R2; DS2-39; R26",
   },
   {
     id: "markup.dash",
     context: "markup-text",
     chars: ["-"],
-    when: `next is - or ? (lexer.rs:496-498); or next is a character Rust's char::is_numeric accepts and the previous output character is not ASCII alphanumeric (499, 621-632; ast.rs:639-646); or at line start, followed by ${SPACE_OR_END} (515, 658-663; parser.rs:120)`,
+    when: `next is - or ? (lexer.rs:496-498); or next is a character Rust's char::is_numeric accepts and the previous output character is not ASCII alphanumeric (499, 621-632; ast.rs:639-646); or at line start, followed by ${SPACE_OR_END} (515, 658-663; parser.rs:120); ${LINE_START}`,
     writerWhen: `next is - or ?; or next is an ASCII digit or any character above U+007F and the previous output character is not ASCII alphanumeric; or at line start, followed by ${WRITER_SPACE_OR_END}`,
     choice: "DS2-38; DS2-39",
     effect: "a shorthand (-- an en dash, --- an em dash, -? a soft hyphen, - before a digit U+2212) or a list marker",
@@ -751,14 +769,15 @@ const ROWS = [
       // U+007F in its N table.
       rs(CHAR_METHODS, "1047-1052"),
       IS_WHITESPACE_SOURCE,
+      ...LINE_START_SOURCE,
     ],
-    basis: "R2; DS2-38; DS2-39",
+    basis: "R2; DS2-38; DS2-39; R26",
   },
   {
     id: "markup.dot",
     context: "markup-text",
     chars: ["."],
-    when: `the next two characters are .. (lexer.rs:495, 628); or after ASCII digits at line start whose value an unsigned 64-bit integer holds, followed by ${SPACE_OR_END} (518, 564-573, 658-663; parser.rs:121)`,
+    when: `the next two characters are .. (lexer.rs:495, 628); or after ASCII digits at line start whose value an unsigned 64-bit integer holds, followed by ${SPACE_OR_END} (518, 564-573, 658-663; parser.rs:121); ${LINE_START}`,
     writerWhen: `the next two characters are ..; or after ASCII digits at line start whose value an unsigned 64-bit integer holds, followed by ${WRITER_SPACE_OR_END}`,
     choice: "DS2-39",
     effect: "an ellipsis shorthand (ast.rs:639-646) or an enum marker",
@@ -772,32 +791,33 @@ const ROWS = [
       src(AST, "639-646"),
       src(PARSER, "119-130"),
       IS_WHITESPACE_SOURCE,
+      ...LINE_START_SOURCE,
     ],
-    basis: "R2; DS2-39",
+    basis: "R2; DS2-39; R26",
   },
   {
     id: "markup.equals",
     context: "markup-text",
     chars: ["="],
-    when: `a run of = at line start, followed by ${SPACE_OR_END} (lexer.rs:511-514, 658-663; parser.rs:119)`,
+    when: `a run of = at line start, followed by ${SPACE_OR_END} (lexer.rs:511-514, 658-663; parser.rs:119); ${LINE_START}`,
     writerWhen: "at line start",
     choice: "DS2-19",
     effect: "a heading marker; otherwise text (lexer.rs:513; parser.rs:126-130)",
     writer: "escape",
-    source: [src(LEXER, "511-514"), src(LEXER, "658-663"), src(PARSER, "119-130"), IS_WHITESPACE_SOURCE],
-    basis: "R2; DS2-19; R11",
+    source: [src(LEXER, "511-514"), src(LEXER, "658-663"), src(PARSER, "119-130"), IS_WHITESPACE_SOURCE, ...LINE_START_SOURCE],
+    basis: "R2; DS2-19; R11; R26",
   },
   {
     id: "markup.plus",
     context: "markup-text",
     chars: ["+"],
-    when: `at line start, followed by ${SPACE_OR_END} (lexer.rs:516, 658-663; parser.rs:121)`,
+    when: `at line start, followed by ${SPACE_OR_END} (lexer.rs:516, 658-663; parser.rs:121); ${LINE_START}`,
     writerWhen: `at line start, followed by ${WRITER_SPACE_OR_END}`,
     choice: "DS2-39",
     effect: "an enum marker",
     writer: "escape",
-    source: [src(LEXER, "516"), src(LEXER, "658-663"), src(PARSER, "119-130"), IS_WHITESPACE_SOURCE],
-    basis: "R2; DS2-39",
+    source: [src(LEXER, "516"), src(LEXER, "658-663"), src(PARSER, "119-130"), IS_WHITESPACE_SOURCE, ...LINE_START_SOURCE],
+    basis: "R2; DS2-39; R26",
   },
   {
     id: "markup.after-expression",
