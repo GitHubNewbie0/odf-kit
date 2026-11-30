@@ -330,6 +330,7 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
     "@eslint/js": "^10.0.1",
+    "@myriaddreamin/typst-ts-node-compiler": "0.8.0-rc4",
     "@types/jest": "^30.0.0",
     "css-tree": "3.2.1",
     "esbuild": "^0.28.1",
