@@ -431,7 +431,7 @@ const ROWS = [
     context: "bare-length",
     chars: ["-", "\u2212"],
     when: "before the number: a token of its own (lexer.rs:883), read inside an argument list as a unary operator (parser.rs:610-621)",
-    // T4: DS2-11, DS2-13, DS2-51 \u2014 ODF's length has only an optional leading -.
+    // T4: DS2-11, DS2-13, DS2-51 — ODF's length has only an optional leading -.
     writerWhen: "a leading - or no sign; U+2212 is left out",
     choice: "DS2-11; DS2-13; DS2-51",
     effect: "the length negated",
@@ -538,7 +538,7 @@ const ROWS = [
     context: "font-size",
     chars: ["-", "\u2212"],
     when: "before the number: a token of its own (lexer.rs:883), read inside an argument list as a unary operator (parser.rs:610-621)",
-    // T4: DS2-11 (typst-emitter-construction.md 5.3) \u2014 the writer writes String(n), whose
+    // T4: DS2-11 (typst-emitter-construction.md 5.3) — the writer writes String(n), whose
     // only sign is a leading -.
     writerWhen: "a leading - or no sign; U+2212 is left out",
     choice: "DS2-11",
