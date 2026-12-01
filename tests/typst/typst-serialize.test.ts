@@ -374,6 +374,17 @@ describe("a line start's digits and . across a node that writes nothing (DS2-68;
       p(red("text-style", "1"), ". x"),
       "string.rgb-hex",
     ],
+    // T4: R33 (1) — an empty text inside a wrapper that is left out writes nothing.
+    [
+      "an empty text in a link whose target is left out",
+      p("1", link("", ""), ". x"),
+      "string.link-target",
+    ],
+    [
+      "an empty text in a #text whose only argument is left out",
+      p("1", red("text-style", ""), ". x"),
+      "string.rgb-hex",
+    ],
   ])("DS2-68: 1, %s, then . x is written 1\\. x", (_, b, rule) => {
     const r = serialize(doc(b));
     expect(r.text).toBe("1\\. x");

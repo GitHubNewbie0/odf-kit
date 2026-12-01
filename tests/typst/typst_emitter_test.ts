@@ -1446,6 +1446,15 @@ describe("modelToTypst — the mapping", () => {
       "a highlight rgb does not take",
       [{ text: "1", style: { highlightColor: "red" } }, { text: ". x" }],
     ],
+    // T4: R33 (1) — an empty text inside a wrapper that is left out writes nothing.
+    [
+      "an empty text with an empty link target",
+      [{ text: "1" }, { text: "", href: "" }, { text: ". x" }],
+    ],
+    [
+      "an empty text in a font colour rgb does not take",
+      [{ text: "1" }, { text: "", style: { fontColor: "red" } }, { text: ". x" }],
+    ],
   ])("DS2-68: 1, %s, then . x is written 1\\. x", (_, spans) => {
     expect(inline(...spans)).toBe("1\\. x");
   });
