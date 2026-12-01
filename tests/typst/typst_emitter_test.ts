@@ -10,7 +10,9 @@
  * T4: DS2-1 — the mapping builds the engine's tree and writes no Typst text;
  * DS2-30 — the 71 tests of the emitter as it was are kept, each re-cited, and
  * six of them change by ruling (typst-emitter-construction.md 9.2); MR-1 — the emitter and
- * the reader's types are imported through their barrels.
+ * the reader's types are imported through their barrels, except that
+ * mapDocument is imported from the definer, a recorded exception until the
+ * warnings channel exists (T4: DS2-P24; LEAD-070).
  */
 import { createRequire } from "node:module";
 import fc from "fast-check";
@@ -1689,7 +1691,7 @@ describe("modelToTypst — tables whose rows or spans do not fit (DS2-56, DS2-57
   // own; DS2-57 — a span that does not fit is cut, and recorded; DS2-61 — a
   // column span above 1000 is written 1000, and recorded. The column count is
   // made as before (typst-emitter-construction.md line 8.9), from the spans after DS2-61.
-  // The models are survey-slice-5.md's M01 to M15; each cell then stands
+  // The models are fifteen table shapes, M01 to M15; each cell then stands
   // where the model has it.
   const rs = (n: number): Partial<TableCellNode> => ({ rowSpan: n });
   const cs = (n: number): Partial<TableCellNode> => ({ colSpan: n });

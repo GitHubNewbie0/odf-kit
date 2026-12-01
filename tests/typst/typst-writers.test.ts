@@ -288,7 +288,7 @@ describe("font-size writer (typst-emitter-construction.md 5.3; DS2-5, DS2-11, DS
     );
   });
 
-  // T4: DS2-60 \u2014 a size whose value without its sign is 10^30 or more is left
+  // T4: DS2-60 — a size whose value without its sign is 10^30 or more is left
   // out, with the rule font-size.number.
   it.each([
     [9.9e29, "9.9e+29pt"],
@@ -305,7 +305,7 @@ describe("font-size writer (typst-emitter-construction.md 5.3; DS2-5, DS2-11, DS
     },
   );
 
-  // T4: DS2-60, DS2-5 \u2014 the bound is on the text, read exactly.
+  // T4: DS2-60, DS2-5 — the bound is on the text, read exactly.
   it("DS2-60: the wrong-typed texts 10^30 \u2212 1 and 10^30, in digits and with an exponent", () => {
     const below = "9".repeat(30);
     expect(run((o) => writeFontSize(below as unknown as number, o))).toEqual(ok(`${below}pt`));
@@ -605,8 +605,8 @@ describe("markup writer (typst-emitter-construction.md 5.8; DS2-19, DS2-R1, DS2-
     expect(md("a: b > c h x \u00e9")).toBe("a: b > c h x \u00e9");
   });
 
-  // T3: markup.file-start \u2014 a U+FEFF that opens a file's text is taken off
-  // before the source is made (typst-kit files.rs:209-223). T4: DS2-71 \u2014 the
+  // T3: markup.file-start — a U+FEFF that opens a file's text is taken off
+  // before the source is made (typst-kit files.rs:209-223). T4: DS2-71 — the
   // output's first character, where nothing was written before (prev ""), is
   // written as the escape \u{feff} (markup.backslash); any other as it is.
   const START: MarkupContext = { prev: "", next: "", lineStart: true, afterExpression: false };
@@ -624,7 +624,7 @@ describe("markup writer (typst-emitter-construction.md 5.8; DS2-19, DS2-R1, DS2-
     expect(md("\ufeffa", LINE)).toBe("\ufeffa");
   });
 
-  // T3: parser.rs:50-61 \u2014 the escape is the line's first expression, so the
+  // T3: parser.rs:50-61 — the escape is the line's first expression, so the
   // line start ends at it, as at any escape; markup.dash's other conditions hold.
   it("DS2-71, DS2-R26: after the escape a - before a space is text, and - before a digit is escaped", () => {
     expect(md("\ufeff- x", START)).toBe("\\u{feff}- x");
@@ -648,7 +648,7 @@ describe("properties (CLAUDE.md: length work adds property tests)", () => {
       lineStart: fc.boolean(),
       afterExpression: fc.boolean(),
     });
-    // T4: DS2-37 \u2014 the serializer makes each newline character and tab a space
+    // T4: DS2-37 — the serializer makes each newline character and tab a space
     // before the markup writer sees the text, so the property leaves them out.
     const rewritten = new Set(["\n", "\u000b", "\u000c", "\r", "\u0085", "\u2028", "\u2029", "\t"]);
     const textArb = fc

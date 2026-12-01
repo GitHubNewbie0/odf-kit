@@ -465,7 +465,7 @@ describe("a U+FEFF that opens the output (DS2-71; markup.file-start)", () => {
     ["a second U+FEFF later in the first text", [p("\ufeffa\ufeff")], "\\u{feff}a\ufeff"],
     ["U+FEFF after a node that writes nothing", [p(nothing, "\ufeffa")], "\\u{feff}a"],
     ["U+FEFF then - x", [p("\ufeff- x")], "\\u{feff}- x"],
-    // T4: DS2-22 \u2014 a depth the integer writer leaves out writes a paragraph.
+    // T4: DS2-22 — a depth the integer writer leaves out writes a paragraph.
     ["U+FEFF in a heading written as a paragraph", [h(0, "\ufeffa")], "\\u{feff}a"],
   ])("DS2-71: %s, opening the output, is written with the escape", (_, blocks, w) => {
     expect(text(...blocks)).toBe(w);
