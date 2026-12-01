@@ -3,22 +3,27 @@
  *
  * Converts the structured document model produced by the ODT parser into
  * a Typst markup string (.typ). Zero runtime dependencies — the emitter is
- * a pure function over OdtDocumentModel and produces output suitable for
- * any Typst 0.11+ installation:
+ * a pure function over OdtDocumentModel and produces output written for and
+ * tested with Typst 0.15.1:
  *
  *   typst compile document.typ document.pdf
  *
  * Structural coverage:
- *  - Headings levels 1–6 (= through ======)
- *  - Paragraphs with text-align via #align()
+ *  - Headings levels 1–6 (= through ======), or #heading(depth: n)[…]
+ *    when the heading's own text holds a <name> label
+ *  - Paragraphs with text-align via #align(), and justified ones via
+ *    #par(justify: true)
  *  - Bold, italic, underline, strikethrough, superscript, subscript
  *  - Hyperlinks via #link()
  *  - Footnotes and endnotes via #footnote[]
- *  - Bookmarks as Typst labels (<name>) for point and start positions
+ *  - Bookmarks as Typst labels for point and start positions: <name> for a
+ *    name of ASCII letters, digits, _ - . and : that does not start with
+ *    . or :, and #label("…") for any other name that is not empty
  *  - Text fields: pageNumber and pageCount mapped to Typst counters;
  *    all others rendered as their stored evaluated value
  *  - Unordered and ordered lists with nested sub-lists
- *  - Tables via #table() with column widths where available
+ *  - Tables via #table(), merged cells via table.cell(colspan:, rowspan:),
+ *    and column widths when the first row has one cell for each column
  *  - Named sections with comment headers
  *  - Tracked changes: final (default), original, and changes modes
  *
@@ -30,19 +35,43 @@
  *
  * Page geometry (PageLayout) → #set page(width:, height:, margin: (...))
  *
- * Images: base64 image data cannot be embedded inline in Typst without
- * filesystem access. Each image is emitted as a comment placeholder
- * preserving its document position:
+ * Not written: the model's metadata, header, footer, firstPageHeader and
+ * firstPageFooter; PageLayout.orientation; on a paragraph, its styleName,
+ * textStyle and every paragraphStyle field but textAlign; on a heading, its
+ * styleName, textStyle and paragraphStyle, textAlign included; a table's
+ * styleName; a row's rowStyle and isHeader; a cell's styleName, textStyle
+ * and cellStyle other than columnWidth, and its spans when it has a body;
+ * SpanStyle's textTransform, fontVariant, textShadow and letterSpacing; the
+ * text of a span marked hidden; an image's data, mediaType, description,
+ * anchorType and wrapMode; a note's noteClass, id and citation (Typst
+ * numbers its footnotes); a tracked change's changeId, author and date; a
+ * field's fixed and name, and the stored value of a pageNumber or pageCount
+ * field.
  *
- *   // [image: name 17cm × 5.74cm]
+ * Images: base64 image data cannot be embedded inline in Typst without
+ * filesystem access. Each image is emitted as a block comment placeholder
+ * preserving its document position. It holds the image's name (else its
+ * title, else the word image) and, when both are written, its width and
+ * height; here the comment's closing characters are shown as *\/:
+ *
+ *   /* [image: name 17cm × 5.74cm] *\/
  *
  * Consumers that need images in the PDF should extract ImageNode.data
  * (base64) from the model, write the files alongside the .typ output,
  * and substitute the placeholders with #image("filename") calls.
  *
- * Text content is escaped for Typst markup mode. The following characters
- * are prefixed with a backslash: \ * _ # < @ ` ~ $ [ ]
- * A leading = on any line is also escaped to prevent heading misinterpretation.
+ * Text content is escaped for Typst markup mode. These characters are
+ * always prefixed with a backslash: \ # [ ] $ ` * _ ' " ~ < @
+ * Others are escaped only where Typst would read them as markup, among
+ * them: at the start of a line, = and, before white space, - + / and the
+ * . after a number; elsewhere, - before - or ?, / before / or *, and the
+ * first . of ...; and a ( . or ; right after an embedded expression. The
+ * rows of spec/typst-syntax.md give every condition in full.
+ *
+ * A tab or a newline character in text is written as a space. A run of two
+ * or more spaces, and a single space that Typst would drop, such as one at
+ * the start or the end of a paragraph or beside a line break, is written as
+ * a string, #"…".
  */
 
 import { readOdt } from "../read/index.js";

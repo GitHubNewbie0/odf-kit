@@ -22,7 +22,7 @@ src/
 │   ├── read/               #   readOdt → document model
 │   ├── to-html/            #   odtToHtml, renderOdtHtml
 │   ├── to-markdown/        #   odtToMarkdown, modelToMarkdown
-│   └── to-typst/           #   odtToTypst, modelToTypst
+│   └── to-typst/           #   odtToTypst, modelToTypst (+ typst/, the write engine)
 ├── ods/                    # ODS as input
 │   ├── read/               #   readOds → spreadsheet model
 │   └── to-html/            #   odsToHtml, renderOdsHtml

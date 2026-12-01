@@ -1,8 +1,8 @@
 /**
  * Typst emitter for odf-kit.
  *
- * Converts ODT documents to Typst markup (.typ), which can then be compiled
- * to PDF by any Typst 0.11+ installation:
+ * Converts ODT documents to Typst markup (.typ), written for and tested with
+ * Typst 0.15.1, which can then be compiled to PDF:
  *
  *   typst compile document.typ document.pdf
  *

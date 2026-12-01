@@ -585,7 +585,10 @@ winget install --id Typst.Typst  <span class="cmt"># Windows</span></pre>
           <tbody>
             <tr>
               <td>Headings (levels 1–6)</td>
-              <td><code>= H1</code>, <code>== H2</code>, …</td>
+              <td>
+                <code>= H1</code>, <code>== H2</code>, …; <code>#heading(depth: 2)[…]</code> when
+                the heading holds a bookmark written as <code>&lt;name&gt;</code>
+              </td>
               <td><span class="check">✓</span></td>
             </tr>
             <tr>
@@ -595,17 +598,19 @@ winget install --id Typst.Typst  <span class="cmt"># Windows</span></pre>
             </tr>
             <tr>
               <td>Text alignment</td>
-              <td><code>#align(center)[…]</code></td>
+              <td>
+                <code>#align(center)[…]</code>; justified: <code>#par(justify: true)[…]</code>
+              </td>
               <td><span class="check">✓</span></td>
             </tr>
             <tr>
               <td>Bold</td>
-              <td><code>*text*</code></td>
+              <td><code>#strong[text]</code></td>
               <td><span class="check">✓</span></td>
             </tr>
             <tr>
               <td>Italic</td>
-              <td><code>_text_</code></td>
+              <td><code>#emph[text]</code></td>
               <td><span class="check">✓</span></td>
             </tr>
             <tr>
@@ -680,17 +685,21 @@ winget install --id Typst.Typst  <span class="cmt"># Windows</span></pre>
             </tr>
             <tr>
               <td>Bookmarks</td>
-              <td><code>&lt;label&gt;</code></td>
+              <td>
+                <code>&lt;name&gt;</code>, or <code>#label("name")</code> for a name that is not
+                ASCII letters, digits, <code>_</code>, <code>-</code>, <code>.</code> and
+                <code>:</code>, or that starts with <code>.</code> or <code>:</code>
+              </td>
               <td><span class="check">✓</span></td>
             </tr>
             <tr>
               <td>Page number field</td>
-              <td><code>#counter(page).display()</code></td>
+              <td><code>#context counter(page).display()</code></td>
               <td><span class="check">✓</span></td>
             </tr>
             <tr>
               <td>Page count field</td>
-              <td><code>#counter(page).final().first()</code></td>
+              <td><code>#context counter(page).final().first()</code></td>
               <td><span class="check">✓</span></td>
             </tr>
             <tr>
@@ -715,6 +724,19 @@ winget install --id Typst.Typst  <span class="cmt"># Windows</span></pre>
             </tr>
           </tbody>
         </table>
+
+        <p>
+          Not converted: document metadata; headers and footers; page orientation; hidden text;
+          paragraph margins, padding, line height, line spacing and writing direction; heading
+          alignment; paragraph, heading, table and cell style names, and the character formatting a
+          paragraph, heading or cell style gives its text; table row and cell backgrounds, cell
+          borders, vertical alignment and header rows; column widths, unless the table's first row
+          has one cell for each column; text transform, small caps, text shadow and letter spacing;
+          image data, descriptions, anchoring and wrapping; a note's own citation mark (Typst
+          numbers footnotes, and endnotes become footnotes); the author, date and ID of a tracked
+          change; and whether a field is fixed, with a user field's name (page number and page count
+          are always counted by Typst).
+        </p>
 
         <h2>Images in the PDF</h2>
         <p>
@@ -762,6 +784,37 @@ winget install --id Typst.Typst  <span class="cmt"># Windows</span></pre>
 <span class="fn">writeFileSync</span>(<span class="str">"document.typ"</span>, typ);
 <span class="fn">execSync</span>(<span class="str">"typst compile document.typ document.pdf"</span>);</pre>
         </div>
+
+        <h2>Typst version and limits</h2>
+        <p>
+          odf-kit writes its Typst output for Typst 0.15.1 and tests it with that version. Three
+          things to know when you compile it:
+        </p>
+        <ul>
+          <li>
+            <strong>Nesting</strong> — Typst 0.15.1 stops with an error when lists, tables, tracked
+            changes or footnotes are nested deeper than its own limits: lists 31 levels deep, tables
+            15 deep (a table in a cell of a table), tracked changes 64 deep in
+            <code>"changes"</code> mode, and footnotes 127 deep (a footnote in a footnote). One
+            level more gives "maximum show rule depth exceeded", or for footnotes "maximum parsing
+            depth exceeded". Each limit is for one kind nested in itself; kinds nested in one
+            another were not measured.
+          </li>
+          <li>
+            <strong>Documents you do not trust</strong> — compile the Typst output of a document
+            that is not trusted under a limit of time and memory, because a document can be made
+            whose output takes Typst very long, or very much memory, to compile.
+          </li>
+          <li>
+            <strong>Footnotes in tables and lists</strong> — with Typst 0.15.1, the version the
+            output is written for, a line can be missing from the PDF where a table cell or a list
+            item that holds a long footnote runs over a page. Putting the line
+            <code>#set text(costs: (orphan: 0%, widow: 0%))</code> before the output avoided it in
+            every case tested. The line turns off Typst's prevention of widows and orphans for the
+            whole document: a single line of a paragraph may then stand alone at the foot or the top
+            of a page, where Typst would otherwise move a line to the next page.
+          </li>
+        </ul>
 
         <h2>Why not shell out to LibreOffice?</h2>
         <p>
