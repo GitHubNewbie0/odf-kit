@@ -1618,6 +1618,35 @@ const field: fc.Arbitrary<FieldNode> = fc.record({
   value: anyText,
 });
 
+/**
+ * T4: DS2-68 — a line-start form cut in two around a node the serializer
+ * leaves out, at the start of its inline nodes, so at the start of a
+ * paragraph, a list item or a cell (and after a heading's marker, where it is
+ * text). Between the halves: a bookmark with an empty name (label.empty-name),
+ * or a span around one half whose link target or colour is refused
+ * (string.link-target, string.rgb-hex), so its wrapper is not written. Each
+ * form is cut at any point between its first and last character.
+ */
+const CUT_FORMS = ["1. x", "12. x", "1.", "007. y", " 1. x", "- x", "+ x", "= x", "/ a: b"];
+const cutForm: fc.Arbitrary<InlineNode[]> = fc
+  .tuple(
+    fc.constantFrom(...CUT_FORMS),
+    fc.nat(),
+    fc.constantFrom("bookmark", "link", "colour", "highlight"),
+    fc.boolean(),
+  )
+  .map(([form, at, node, first]) => {
+    const cut = 1 + (at % (form.length - 1));
+    const [a, b] = [form.slice(0, cut), form.slice(cut)];
+    if (node === "bookmark")
+      return [{ text: a }, { kind: "bookmark", name: "", position: "point" }, { text: b }];
+    const leftOut = (text: string): TextSpan =>
+      node === "link"
+        ? { text, href: "" }
+        : { text, style: node === "colour" ? { fontColor: "red" } : { highlightColor: "red" } };
+    return first ? [leftOut(a), { text: b }] : [{ text: a }, leftOut(b)];
+  });
+
 const modes = fc.constantFrom<Mode>(undefined, "final", "original", "changes");
 
 /** A table's generators, given the content a cell holds (the bounds below). */
@@ -1686,7 +1715,18 @@ const { blocks } = fc.letrec<{
   list: ListNode;
 }>((tie) => ({
   blocks: fc.array(tie("block"), { maxLength: 4 }),
-  inlines: fc.array(tie("inline"), { maxLength: 5 }),
+  // Weight: one list of inline nodes in eight opens with DS2-68's cut form,
+  // so that a run of NUM_RUNS cases draws it at a line start; the other seven
+  // are drawn as before. With the cut's three nodes it stays within 5.
+  inlines: fc.oneof(
+    { arbitrary: fc.array(tie("inline"), { maxLength: 5 }), weight: 7 },
+    {
+      arbitrary: fc
+        .tuple(cutForm, fc.array(tie("inline"), { maxLength: 2 }))
+        .map(([cut, rest]) => [...cut, ...rest]),
+      weight: 1,
+    },
+  ),
   inline: fc.oneof(
     { depthIdentifier: "nest", maxDepth: 3, depthSize: "small" },
     { arbitrary: textSpan, weight: 6 },

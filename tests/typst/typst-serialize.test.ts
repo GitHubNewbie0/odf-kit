@@ -344,6 +344,104 @@ describe("a line start after a plain space (R26; markup.dash, markup.plus, marku
   });
 });
 
+describe("a line start's digits and . across a node that writes nothing (DS2-68; markup.dot)", () => {
+  // T3: markup.dot — at a line start, after plain spaces, ASCII digits whose
+  // value a u64 holds, then ., then white space or the end, are one enum
+  // marker (lexer.rs:518, :564-573). T4: DS2-68 — the . is escaped when the
+  // line as written so far is those digits, whatever nodes they came from: a
+  // node that writes nothing puts nothing between them in the text.
+  const emptyLabel = label(""); // label.empty-name
+  const red = (kind: "highlight" | "text-style", ...xs: In[]): Inline =>
+    kind === "highlight"
+      ? { kind, fill: at("red", "highlightColor"), body: ins(xs) }
+      : { kind, fill: at("red", "fontColor"), body: ins(xs) }; // string.rgb-hex
+
+  it.each<[string, Block, string]>([
+    ["a label with an empty name between", p("1", emptyLabel, ". x"), "label.empty-name"],
+    ["a link whose target is left out around the 1", p(link("", "1"), ". x"), "string.link-target"],
+    [
+      "a link whose target is left out around the . x",
+      p("1", link("", ". x")),
+      "string.link-target",
+    ],
+    [
+      "a highlight whose fill is left out around the 1",
+      p(red("highlight", "1"), ". x"),
+      "string.rgb-hex",
+    ],
+    [
+      "a #text whose only argument is left out around the 1",
+      p(red("text-style", "1"), ". x"),
+      "string.rgb-hex",
+    ],
+  ])("DS2-68: 1, %s, then . x is written 1\\. x", (_, b, rule) => {
+    const r = serialize(doc(b));
+    expect(r.text).toBe("1\\. x");
+    expect(r.losses.map((l) => l.rule)).toEqual([rule]);
+  });
+
+  it.each<[string, string, In[]]>([
+    ["1, a node that writes nothing, 2. x", "12\\. x", ["1", nothing, "2. x"]],
+    ["12, a node that writes nothing, . x", "12\\. x", ["12", nothing, ". x"]],
+    ["1, a node that writes nothing, . at the end", "1\\.", ["1", nothing, "."]],
+    ["1, two nodes that write nothing, . x", "1\\. x", ["1", emptyLabel, nothing, ". x"]],
+    ["1, 2 in a wrapper that is left out, . x", "12\\. x", ["1", link("", "2"), ". x"]],
+  ])("DS2-68: %s is written %j", (_, w, xs) => {
+    expect(text(p(...xs))).toBe(w);
+  });
+
+  // T4: DS2-68 — the control: with nothing left out the text is one stretch.
+  it("DS2-68: the control, 1. x with nothing left out, is written 1\\. x", () => {
+    expect(text(p("1", ". x"))).toBe("1\\. x");
+  });
+
+  // T4: R26 — plain spaces before the digits keep the line start.
+  it("DS2-68, R26: a call's [, a plain space, 1, a node that writes nothing, . x", () => {
+    expect(text(p("a", strong(" 1", nothing, ". x"), "c"))).toBe("a#strong[ 1\\. x]c");
+  });
+
+  it("DS2-68: inside a list item", () => {
+    expect(text(list(item(["1", emptyLabel, ". x"])))).toBe("- 1\\. x");
+  });
+
+  it("DS2-68: inside a table cell", () => {
+    const b: Block = {
+      kind: "table",
+      columns: at(1, "columns"),
+      rows: [[cell(p("1", emptyLabel, ". x"))]],
+    };
+    expect(text(b)).toBe("#table(\n  columns: 1,\n  [1\\. x]\n)");
+  });
+
+  // T3: markup.dot — what is not an enum marker stays as it is written.
+  it.each<[string, string, In[]]>([
+    ["not at a line start", "a1. x", ["a1", nothing, ". x"]],
+    ["a letter between the digits and the .", "1a. x", ["1", nothing, "a. x"]],
+    ["no white space after the .", "1.x", ["1", nothing, ".x"]],
+    [
+      "digits a u64 does not hold (lexer.rs:568)",
+      "18446744073709551616. x",
+      ["18446744073709551616", nothing, ". x"],
+    ],
+  ])("DS2-68: %s, nothing is escaped: %j", (_, w, xs) => {
+    expect(text(p(...xs))).toBe(w);
+  });
+
+  it("DS2-68: the largest u64 is an enum marker's number, so its . is escaped", () => {
+    expect(text(p("18446744073709551615", nothing, ". x"))).toBe("18446744073709551615\\. x");
+  });
+
+  // T3: kind.rs:369-378 — a comment is written, and the lexer starts a new
+  // token after it: the digits before it are not part of the marker.
+  it("DS2-68: a comment between the 1 and the . ends the digits, so the . is text", () => {
+    expect(text(p("1", image("i"), ". x"))).toBe("1/* [image: i] */. x");
+  });
+
+  it("DS2-68, R26: a comment at the line start, then 1, a node that writes nothing, . x", () => {
+    expect(text(p(image("i"), "1", nothing, ". x"))).toBe("/* [image: i] */1\\. x");
+  });
+});
+
 describe("after an embedded expression (DS2-20, markup.after-expression)", () => {
   // T4: DS2-20 — construction.md 9.1's example with strong in place of underline.
   it("DS2-20: a . right after a call's ] is escaped", () => {

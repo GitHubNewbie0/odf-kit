@@ -12,8 +12,9 @@
  * document order, so what is left out is known. Then, as the output is laid
  * down left to right, each choice that depends on what has been written is
  * made from it: DS2-34 and DS2-53 (a list after a list), DS2-42 (a newline after [),
- * R3 (a newline after a line comment), DS2-50 (a single space) and DS2-58 (#[]
- * before a block comment that starts a block after a list item). Last, each
+ * R3 (a newline after a line comment), DS2-50 (a single space), DS2-58 (#[]
+ * before a block comment that starts a block after a list item) and DS2-68
+ * (the spaces and digits a stretch of markup follows on its line). Last, each
  * stretch of markup text is escaped from right to left, so that its writer
  * sees the two characters that follow it (R7).
  */
@@ -643,8 +644,12 @@ type Token =
       readonly markup: string;
       readonly prev: string;
       readonly lineStart: boolean;
+      readonly lead: string;
       readonly afterExpression: boolean;
     };
+
+/** What a line may hold before its token's marker: plain spaces, then ASCII digits (markup.dot). */
+const LEAD = /^ *[0-9]*$/;
 
 interface LitOptions {
   /** It ends an embedded expression (DS2-20). */
@@ -660,7 +665,16 @@ interface LitOptions {
 class Emitter {
   private readonly tokens: Token[] = [];
   private last = "";
-  private lineStart = true; // the start of the output
+  /**
+   * What has been written since the line start, or since a comment that kept
+   * it, when that is markup text of plain spaces and then ASCII digits; ""
+   * right at a line start; undefined once anything else has been written.
+   * Plain spaces and comments are trivia and keep the line start (kind.rs:369-378;
+   * R26). Digits end it, but Typst reads them and the markup written next as
+   * one token, since a node that writes nothing puts nothing between (T4:
+   * DS2-68; markup.dot).
+   */
+  private lead: string | undefined = ""; // the start of the output
   private afterExpression = false;
   /** Nothing has been written since a content block's [ (DS2-42). */
   private justOpened = false;
@@ -683,9 +697,11 @@ class Emitter {
     this.writeDueNewline();
     this.tokens.push({ lit: text });
     this.last = lastChar(text);
-    if (options.opensBlock === true || options.lineStartAfter === true) this.lineStart = true;
-    else if (text.endsWith("\n")) this.lineStart = true;
-    else if (kind !== "comment") this.lineStart = false; // a comment keeps the line start (kind.rs:369-378)
+    if (options.opensBlock === true || options.lineStartAfter === true) this.lead = "";
+    else if (text.endsWith("\n")) this.lead = "";
+    else if (kind === "comment")
+      this.lead = this.atLineStart() ? "" : undefined; // a comment keeps the line start (kind.rs:369-378)
+    else this.lead = undefined;
     this.justOpened = options.opensBlock === true;
     this.afterExpression = options.expression === true;
     if (kind === "other") this.onlyTrivia = false;
@@ -698,16 +714,24 @@ class Emitter {
     this.tokens.push({
       markup: text,
       prev: this.last,
-      lineStart: this.lineStart,
+      lineStart: this.lead !== undefined,
+      lead: this.lead ?? "",
       afterExpression: this.afterExpression,
     });
     this.last = lastChar(text);
-    // T4: R26 — plain spaces are trivia, which keeps the line start (kind.rs:369-378).
-    if (!/^ +$/.test(text)) this.lineStart = false;
+    // T4: R26 — plain spaces are trivia, which keeps the line start
+    // (kind.rs:369-378); DS2-68 — digits after them are carried as the lead.
+    const line = this.lead === undefined ? undefined : this.lead + text;
+    this.lead = line !== undefined && LEAD.test(line) ? line : undefined;
     this.justOpened = false;
     this.afterExpression = false;
     this.onlyTrivia = false;
     this.afterMarkerItem = false;
+  }
+
+  /** Whether the line start holds: only trivia has been written since it (R26). */
+  private atLineStart(): boolean {
+    return this.lead !== undefined && /^ *$/.test(this.lead);
   }
 
   /** T4: R3 — a line comment is followed by a newline before anything else; none at the end. */

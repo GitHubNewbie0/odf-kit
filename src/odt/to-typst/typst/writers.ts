@@ -305,8 +305,15 @@ export interface MarkupContext {
   readonly prev: string;
   /** The first two characters the serializer writes next, "" at the end of the output. */
   readonly next: string;
-  /** Whether the text starts at a line start (construction.md 5.8). */
+  /** Whether the text, or its lead when it has one, starts at a line start (construction.md 5.8). */
   readonly lineStart: boolean;
+  /**
+   * At a line start, the plain spaces and ASCII digits written just before
+   * the text with nothing between, "" or absent when there are none. A node
+   * that writes nothing puts nothing between, so Typst reads the lead and the
+   * text's first characters as one token (T4: DS2-68; markup.dot).
+   */
+  readonly lead?: string;
   /** Whether the text starts directly after an embedded expression (DS2-20). */
   readonly afterExpression: boolean;
 }
@@ -320,7 +327,8 @@ const isWideSpace = (c: string): boolean => {
 /**
  * Markup text, each character escaped with \ only where its row says it is
  * significant (DS2-19), with R1, R2, R11, DS2-20, DS2-38 and DS2-39 as the
- * rows' writerWhen state them, and a line start as their when states it (R26). An escape reads back as the character itself
+ * rows' writerWhen state them, a line start as their when states it (R26), and
+ * the line read as written, its lead first (DS2-68). An escape reads back as the character itself
  * (markup.backslash), so every text is carried. The text has no newline
  * character or tab: the serializer rewrites those first (DS2-16, DS2-17,
  * DS2-37).
@@ -329,21 +337,27 @@ export function writeMarkup(value: string, ctx: MarkupContext, out: Out): WriteR
   const chars = Array.from(asText(value));
   const all = chars.concat(Array.from(ctx.next).slice(0, 2));
   const before = Array.from(ctx.prev).at(-1);
-  // T4: R26 — a line start is kept over the plain spaces that open the text:
+  // T4: DS2-68 — the line-start rules read the line as written: the lead,
+  // then the text. Position j of `line` is the text's character j − offset.
+  const lead = Array.from(ctx.lead ?? "");
+  const offset = lead.length;
+  const line = lead.concat(chars);
+  // T4: R26 — a line start is kept over the plain spaces that open the line:
   // a space is trivia, which does not end it (the line-start rows' when). The
   // writer writes U+0020 as it is, so each one before a character is plain.
   let leadingSpaces = 0;
-  while (chars[leadingSpaces] === " ") leadingSpaces++;
+  while (line[leadingSpaces] === " ") leadingSpaces++;
   let leadingDigits = leadingSpaces;
-  while (isAsciiDigit(chars[leadingDigits])) leadingDigits++;
+  while (isAsciiDigit(line[leadingDigits])) leadingDigits++;
 
   let text = "";
   for (let i = 0; i < chars.length; i++) {
     const c = chars[i];
+    const j = offset + i;
     const prev = i > 0 ? chars[i - 1] : before;
     const n1 = all[i + 1];
     const n2 = all[i + 2];
-    const atLineStart = ctx.lineStart && i === leadingSpaces;
+    const atLineStart = ctx.lineStart && j === leadingSpaces;
     // T3: space_or_end (lexer.rs:658-663), with DS2-39's wider white space.
     const spaceOrEnd =
       n1 === undefined || isWideSpace(n1) || (n1 === "/" && (n2 === "/" || n2 === "*"));
@@ -366,9 +380,9 @@ export function writeMarkup(value: string, ctx: MarkupContext, out: Out): WriteR
           escape =
             (n1 === "." && n2 === ".") ||
             (ctx.lineStart &&
-              i === leadingDigits &&
-              i > leadingSpaces &&
-              BigInt(chars.slice(leadingSpaces, i).join("")) <= MAX_U64 &&
+              j === leadingDigits &&
+              j > leadingSpaces &&
+              BigInt(line.slice(leadingSpaces, j).join("")) <= MAX_U64 &&
               spaceOrEnd);
           break;
         case "=": // markup.equals; R11

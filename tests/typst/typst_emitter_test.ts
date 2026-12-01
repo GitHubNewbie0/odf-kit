@@ -12,8 +12,10 @@
  * six of them change by ruling (construction.md 9.2); MR-1 — the emitter and
  * the reader's types are imported through their barrels.
  */
+import { createRequire } from "node:module";
 import fc from "fast-check";
 import { strToU8, zipSync } from "fflate";
+import type { NodeCompiler as Compiler } from "@myriaddreamin/typst-ts-node-compiler";
 import { modelToTypst, odtToTypst } from "../../src/odt/to-typst/index.js";
 // The mapping's tree and the engine's losses are internal: the pathway's barrel
 // publishes modelToTypst and odtToTypst only (T4: DS2-3, losses wait for LEAD-070).
@@ -114,6 +116,9 @@ function list(ordered: boolean, ...texts: string[]): BodyNode {
 function change(changeType: TrackedChangeNode["changeType"], body: BodyNode[]): TrackedChangeNode {
   return { kind: "tracked-change", changeType, changeId: "c", body };
 }
+
+/** A bookmark whose name the label writer leaves out (label.empty-name): it writes nothing. */
+const BOOKMARK_EMPTY: InlineNode = { kind: "bookmark", name: "", position: "point" };
 
 // ============================================================
 // Escaping
@@ -1183,6 +1188,85 @@ describe("modelToTypst — table fields", () => {
   });
 });
 
+describe("modelToTypst — a span that is not a number (DS2-69, R25 (1))", () => {
+  // T4: DS2-69 — only an absent span, or a number of 1 or less, is not handed
+  // to the engine (R25 (1)); any other value goes to the integer writer, which
+  // writes it or leaves it out and records the loss (DS2-3, DS2-5, DS2-11). A
+  // span left out counts as one column, or one row (R25 (1)). Only a model
+  // built in code holds such a value, so each is cast past the model's type.
+  const T = (count: number, cells: string): string =>
+    `#table(\n  columns: ${count},\n  ${cells}\n)`;
+  const decimal = (field: "colSpan" | "rowSpan") => [
+    { where: "TableCellNode", field, rule: "integer.decimal" },
+  ];
+  const odd = (value: unknown): number => value as number;
+
+  test.each<[string, unknown]>([
+    ['"abc"', "abc"],
+    ["NaN", NaN],
+    ["null", null],
+    ["true", true],
+    ["2.5", 2.5],
+  ])("DS2-69, DS2-5: a column span of %s is left out and recorded (integer.decimal)", (_, v) => {
+    const t = table(row(cell("A", { colSpan: odd(v) }), cell("B")));
+    expect(emitted(doc([t]))).toEqual({ text: T(2, "[A], [B]"), losses: decimal("colSpan") });
+  });
+
+  test.each<[string, unknown]>([
+    ['"abc"', "abc"],
+    ["NaN", NaN],
+    ["null", null],
+    ["true", true],
+    ["2.5", 2.5],
+  ])("DS2-69, DS2-5: a row span of %s is left out, recorded, and holds no column below", (_, v) => {
+    const t = table(row(cell("A", { rowSpan: odd(v) }), cell("B")), row(cell("C"), cell("D")));
+    expect(emitted(doc([t]))).toEqual({
+      text: T(2, "[A], [B], [C], [D]"),
+      losses: decimal("rowSpan"),
+    });
+  });
+
+  // T4: DS2-5 — the text "3" is what the integer writer checks and writes.
+  test('DS2-69, DS2-5: a column span of "3" is written 3 and counts three columns', () => {
+    const t = table(row(cell("A", { colSpan: odd("3") }), cell("B")));
+    expect(emitted(doc([t]))).toEqual({
+      text: T(4, "table.cell(colspan: 3)[A], [B]"),
+      losses: [],
+    });
+  });
+
+  // T4: R31 (3) — a string is never a number of 1 or less, so it is handed.
+  test('DS2-69, R31 (3): a column span of the string "1" is written as a span of 1', () => {
+    const t = table(row(cell("A", { colSpan: odd("1") }), cell("B")));
+    expect(emitted(doc([t]))).toEqual({
+      text: T(2, "table.cell(colspan: 1)[A], [B]"),
+      losses: [],
+    });
+  });
+
+  test.each([
+    ['"0"', "0"],
+    ['"-2"', "-2"],
+  ])(
+    "DS2-69, R31 (3): a column span of the string %s is left out and recorded (integer.not-positive)",
+    (_, v) => {
+      const t = table(row(cell("A", { colSpan: odd(v) }), cell("B")));
+      expect(emitted(doc([t]))).toEqual({
+        text: T(2, "[A], [B]"),
+        losses: [{ where: "TableCellNode", field: "colSpan", rule: "integer.not-positive" }],
+      });
+    },
+  );
+
+  test.each([[0], [-2], [1]])(
+    "DS2-69, R25 (1): a span of %d is not handed to the engine, so nothing is recorded",
+    (n) => {
+      const t = table(row(cell("A", { colSpan: n, rowSpan: n }), cell("B")));
+      expect(emitted(doc([t]))).toEqual({ text: T(2, "[A], [B]"), losses: [] });
+    },
+  );
+});
+
 // ============================================================
 // The fixed lines of construction.md part 8 (DS2-24)
 // ============================================================
@@ -1347,6 +1431,75 @@ describe("modelToTypst — the mapping", () => {
 
   test('R22 (6), DS2-17: a hidden span between two texts lets them meet, and two spaces become #"  "', () => {
     expect(inline({ text: "a " }, { text: "z", hidden: true }, { text: " b" })).toBe('a#"  "b');
+  });
+
+  // T4: DS2-68 — at a line start the . after digits is escaped across a node
+  // the serializer leaves out, as with nothing between (markup.dot).
+  test.each<[string, InlineNode[]]>([
+    ["a bookmark with an empty name", [{ text: "1" }, BOOKMARK_EMPTY, { text: ". x" }]],
+    ["a link whose target is empty", [{ text: "1", href: "" }, { text: ". x" }]],
+    [
+      "a font colour rgb does not take",
+      [{ text: "1", style: { fontColor: "red" } }, { text: ". x" }],
+    ],
+    [
+      "a highlight rgb does not take",
+      [{ text: "1", style: { highlightColor: "red" } }, { text: ". x" }],
+    ],
+  ])("DS2-68: 1, %s, then . x is written 1\\. x", (_, spans) => {
+    expect(inline(...spans)).toBe("1\\. x");
+  });
+
+  test("DS2-68: inside a list item", () => {
+    const l: BodyNode = {
+      kind: "list",
+      ordered: false,
+      items: [{ spans: [{ text: "1" }, BOOKMARK_EMPTY, { text: ". x" }] }],
+    };
+    expect(modelToTypst(doc([l]))).toBe("- 1\\. x");
+  });
+
+  test("DS2-68: inside a table cell", () => {
+    const t = table(row({ spans: [{ text: "1", href: "" }, { text: ". x" }] }));
+    expect(modelToTypst(doc([t]))).toBe("#table(\n  columns: 1,\n  [1\\. x]\n)");
+  });
+
+  // T4: DS2-26 — the pinned compiler, loaded as the property test loads it,
+  // reads each text back: no enum. The unescaped text is the query's control.
+  test("DS2-68, markup.dot: Typst 0.15.1 reads each back with no enum, where 1. x gives one", () => {
+    const require = createRequire(import.meta.url);
+    const { NodeCompiler } = require("@myriaddreamin/typst-ts-node-compiler") as {
+      NodeCompiler: typeof Compiler;
+    };
+    const nc = NodeCompiler.create();
+    const enums = (typ: string): number => {
+      const result = nc.compile({ mainFileContent: typ });
+      expect(result.hasError()).toBe(false);
+      const found = nc.query(result.result as Parameters<Compiler["query"]>[0], {
+        selector: "enum",
+      }) as unknown[];
+      return found.length;
+    };
+    const texts = [
+      inline({ text: "1" }, BOOKMARK_EMPTY, { text: ". x" }),
+      inline({ text: "1", href: "" }, { text: ". x" }),
+      inline({ text: "1", style: { fontColor: "red" } }, { text: ". x" }),
+      inline({ text: "1", style: { highlightColor: "red" } }, { text: ". x" }),
+      inline({ text: "1" }, BOOKMARK_EMPTY, { text: "2. x" }),
+      inline({ text: "12" }, BOOKMARK_EMPTY, { text: ". x" }),
+      modelToTypst(
+        doc([
+          {
+            kind: "list",
+            ordered: false,
+            items: [{ spans: [{ text: "1" }, BOOKMARK_EMPTY, { text: ". x" }] }],
+          },
+        ]),
+      ),
+      modelToTypst(doc([table(row({ spans: [{ text: "1", href: "" }, { text: ". x" }] }))])),
+    ];
+    expect(texts.map(enums)).toEqual(texts.map(() => 0));
+    expect(enums("1. x")).toBe(1);
   });
 
   test("construction.md part 4: a line-break span is a line break whatever else it carries", () => {

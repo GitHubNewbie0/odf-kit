@@ -283,9 +283,15 @@ function mapTrackedChange(node: TrackedChangeNode, options?: TypstEmitOptions): 
 
 // ─── Tables ────────────────────────────────────────────────────────────
 
-/** A span the engine is handed: one above 1 (construction.md line 8.8). */
+/**
+ * A span the engine is handed: any but an absent one or a number of 1 or less
+ * (construction.md line 8.8; R25 (1)). T4: DS2-69 — a value of another type,
+ * which only a model built in code holds, goes to the integer writer, which
+ * writes it or leaves it out and records the loss (DS2-3, DS2-5, DS2-11).
+ */
 function span(value: number | undefined, field: string): Slot<number> | undefined {
-  return value !== undefined && value > 1 ? { value, where: "TableCellNode", field } : undefined;
+  const unhanded = value === undefined || (typeof value === "number" && value <= 1);
+  return unhanded ? undefined : { value, where: "TableCellNode", field };
 }
 
 /**
