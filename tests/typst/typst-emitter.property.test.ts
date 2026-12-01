@@ -111,6 +111,10 @@
 //    on the document's own page, and the check that the full text is its page
 //    rule followed by exactly that text ties what they read to the text as
 //    written.
+//  - After the page rule, an empty body text may follow one newline or two,
+//    because a block can write no text (a list with no items), so the
+//    serializer's join before an empty body text is not fixed by the body
+//    (T4: R29; pagePrefix below).
 //  - The compiler takes its fonts from the machine it runs on, so line heights
 //    and line breaks can differ between machines. The properties compare
 //    structure and values, not layout.
@@ -177,8 +181,8 @@ if (seedSetting !== undefined && seedSetting !== "")
   console.log(`typst-emitter property seed: ${seed}`);
 fc.configureGlobal({ seed });
 
-// T4: DS1-22's form — enough cases to reach each kind of node in several
-// contexts, and the file stays within about thirty seconds in the gate.
+// T4: DS2-70 — enough cases to reach each kind of node in several contexts,
+// and the file stays within about thirty seconds in the gate.
 const NUM_RUNS = 150;
 const TIMEOUT_MS = 120_000;
 
@@ -589,7 +593,7 @@ function trackKind(track: unknown): string {
  * or when it follows another kept space. A line break is destructive; a
  * footnote call is weak spacing, destructive, then its number, supportive
  * (typst-layout/src/rules.rs:385-390; layout/spacing.rs:68-73). A call's
- * brackets and an empty call leave only tags, invisible (spaces.rs:84-85), so
+ * brackets and an empty call leave only tags, invisible (spaces.rs:79-80), so
  * they are not leaves here. Kept spaces become text.
  */
 function collapse(leaves: readonly Leaf[]): Leaf[] {
