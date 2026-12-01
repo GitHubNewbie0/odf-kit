@@ -25,6 +25,10 @@
  *   state/ and logs/ — a state file correctly describes the world on its date.
  *   Historical records are not claims about the present.
  *
+ *   comparable/ — unaltered copies of other projects' files, kept as evidence
+ *   of what comparable software does; the scripts, paths and counts they name
+ *   are that project's own, not claims about odf-kit.
+ *
  *   Any file whose YAML front matter says `doc-status: historical`, for the
  *   same reason. Absent or any other value means the file is checked, so a
  *   new document is checked by default and exemption is always an act.
@@ -77,7 +81,7 @@ const truth = {
 // ── prose corpus ──────────────────────────────────────────────────────────
 
 const PROSE_EXT = /\.(md|ya?ml)$/i;
-const SKIP_DIR = /^(node_modules|\.git|dist|coverage|\.cache|\.codeql-db|state|logs)$/;
+const SKIP_DIR = /^(node_modules|\.git|dist|coverage|\.cache|\.codeql-db|state|logs|comparable)$/;
 
 function walk(dir, out = []) {
   let entries;
