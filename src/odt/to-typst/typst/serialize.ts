@@ -1,10 +1,10 @@
 /**
  * The serializer of the Typst write engine, and its loss list
- * (construction.md part 6).
+ * (typst-emitter-construction.md part 6).
  *
  * T4: DS2-1 — the only code that turns the tree into text; every document
  * value goes through its writer. DS2-3, DS2-11 — every value left out is
- * recorded as { where, field, rule } (R18 (3)), in document order, and counts
+ * recorded as { where, field, rule } (DS2-R18 (3)), in document order, and counts
  * as absent wherever presence is tested (DS1-21's principle); a wrapper whose
  * only argument is left out is not written, and its body is.
  *
@@ -12,11 +12,11 @@
  * document order, so what is left out is known. Then, as the output is laid
  * down left to right, each choice that depends on what has been written is
  * made from it: DS2-34 and DS2-53 (a list after a list), DS2-42 (a newline after [),
- * R3 (a newline after a line comment), DS2-50 (a single space), DS2-58 (#[]
+ * DS2-R3 (a newline after a line comment), DS2-50 (a single space), DS2-58 (#[]
  * before a block comment that starts a block after a list item) and DS2-68
  * (the spaces and digits a stretch of markup follows on its line). Last, each
  * stretch of markup text is escaped from right to left, so that its writer
- * sees the two characters that follow it (R7).
+ * sees the two characters that follow it (DS2-R7).
  */
 import type {
   Block,
@@ -46,7 +46,7 @@ import {
 } from "./writers.js";
 import type { Out, StringReceiver, WriteResult } from "./writers.js";
 
-/** A value left out (T4: DS2-3, R18 (3)). */
+/** A value left out (T4: DS2-3, DS2-R18 (3)). */
 export interface Loss {
   readonly where: string;
   readonly field: string;
@@ -100,10 +100,10 @@ type PBlock =
 /** A run of two or more spaces (T3: markup.space-run). */
 const SPACE_RUN = / {2,}/g;
 
-/** Fixed syntax around a value; no document value becomes one of these (construction.md part 4). */
+/** Fixed syntax around a value; no document value becomes one of these (typst-emitter-construction.md part 4). */
 const PAGE_COUNTER = {
-  current: "#context counter(page).display()", // construction.md line 8.1
-  final: "#context counter(page).final().first()", // construction.md line 8.2
+  current: "#context counter(page).display()", // typst-emitter-construction.md line 8.1
+  final: "#context counter(page).final().first()", // typst-emitter-construction.md line 8.2
 } as const;
 
 /** An empty content block, an expression at the start of its line (row markup.comment-after-list; DS2-58). */
@@ -176,7 +176,7 @@ class Preparer {
           const word = this.write(slot, (o) => writeIdentifier(slot.value, o));
           if (word !== undefined) open = `#align(${word})[`;
         } else if (block.wrap?.kind === "justify") {
-          open = "#par(justify: true)["; // construction.md line 8.3
+          open = "#par(justify: true)["; // typst-emitter-construction.md line 8.3
         }
         return {
           k: "paragraph",
@@ -189,7 +189,7 @@ class Preparer {
         const inlines = this.inlines(block.inlines);
         // T4: DS2-22 — a depth the integer writer cannot carry writes a paragraph.
         if (depth === undefined) return { k: "paragraph", inlines };
-        // T4: DS2-52, R15 (1) — a <name> label directly in the heading's own markup ends it.
+        // T4: DS2-52, DS2-R15 (1) — a <name> label directly in the heading's own markup ends it.
         const label = inlines.some((x) => x.k === "label" && x.literal);
         const marker = createOut();
         if (!label && writeHeadingMarker(depth, marker).ok)
@@ -257,7 +257,7 @@ class Preparer {
     };
   }
 
-  /** Record a value cut to what its context carries (T4: DS2-57, DS2-61; R18 (3)). */
+  /** Record a value cut to what its context carries (T4: DS2-57, DS2-61; DS2-R18 (3)). */
   private cut(slot: Site, rule: RuleId): void {
     this.losses.push({ where: slot.where, field: slot.field, rule });
   }
@@ -265,7 +265,7 @@ class Preparer {
   /**
    * A column span: an integer above 1000 is written 1000 and recorded (T4:
    * DS2-61, row table.colspan-size); any other through the integer writer. A
-   * span left out covers one column (R25 (1)).
+   * span left out covers one column (DS2-R25 (1)).
    */
   private columnSpan(slot: Slot<number> | undefined): Span {
     if (slot === undefined) return { n: 1 };
@@ -277,7 +277,7 @@ class Preparer {
     return text === undefined ? { n: 1 } : { text, n: Number(text) };
   }
 
-  /** A row span, through the integer writer; one left out covers one row (R25 (1)). */
+  /** A row span, through the integer writer; one left out covers one row (DS2-R25 (1)). */
   private rowSpan(slot: Slot<number> | undefined): Span {
     const text = this.integer(slot);
     return text === undefined ? { n: 1 } : { text, n: Number(text) };
@@ -335,7 +335,7 @@ class Preparer {
         if (colspanText !== undefined) spans.push(`colspan: ${colspanText}`);
         const rowspanText = spanText(rowspan);
         if (rowspanText !== undefined) spans.push(`rowspan: ${rowspanText}`);
-        // T4: construction.md line 8.8; DS2-11 — a span left out is not written, and the cell is.
+        // T4: typst-emitter-construction.md line 8.8; DS2-11 — a span left out is not written, and the cell is.
         const open = spans.length > 0 ? `table.cell(${spans.join(", ")})[` : "[";
         out.push({ open, blocks: this.blocks(cell.blocks) });
       }
@@ -348,7 +348,7 @@ class Preparer {
 
   /**
    * The inline nodes of one container. Adjacent text nodes are merged
-   * (construction.md part 6), after each has had its newline characters and
+   * (typst-emitter-construction.md part 6), after each has had its newline characters and
    * tabs made spaces (DS2-16, DS2-17, DS2-37).
    */
   inlines(nodes: readonly Inline[]): PInline[] {
@@ -497,7 +497,7 @@ interface Span {
 /** What a span is written as: its writer's text, or after a cut the number, and nothing for one. */
 function spanText(span: Span): string | undefined {
   if (span.text !== undefined) return span.text;
-  return span.n > 1 ? String(span.n) : undefined; // construction.md line 8.8
+  return span.n > 1 ? String(span.n) : undefined; // typst-emitter-construction.md line 8.8
 }
 
 /** T4: DS2-61, DS2-5 — a column span whose text is an integer above 1000, however large. */
@@ -538,7 +538,7 @@ function freeColumns(held: readonly [number, number][], from: number, columns: n
   return free;
 }
 
-/** What a span covers when the integer writer writes it, else 1 (T4: R25 (1)). */
+/** What a span covers when the integer writer writes it, else 1 (T4: DS2-R25 (1)). */
 function written(value: unknown): number {
   const out = createOut();
   return writePositiveInteger(value, out).ok ? Number(out.text()) : 1;
@@ -547,7 +547,7 @@ function written(value: unknown): number {
 /**
  * How many columns a column span covers, as the serializer writes it: 1000
  * for an integer above 1000 (T4: DS2-61), else the integer the writer writes,
- * else 1 (R25 (1)). The mapping counts a table's columns with this, so that
+ * else 1 (DS2-R25 (1)). The mapping counts a table's columns with this, so that
  * the count and the placement agree.
  */
 export function spanColumns(slot: Slot<number> | undefined): number {
@@ -555,7 +555,7 @@ export function spanColumns(slot: Slot<number> | undefined): number {
   return aboveColumnLimit(slot.value) ? Number(MAX_COLUMN_SPAN) : written(slot.value);
 }
 
-/** How many rows a row span covers, as the serializer writes it before any cut (T4: R25 (1)). */
+/** How many rows a row span covers, as the serializer writes it before any cut (T4: DS2-R25 (1)). */
 export function spanRows(slot: Slot<number> | undefined): number {
   return slot === undefined ? 1 : written(slot.value);
 }
@@ -567,7 +567,7 @@ export function spanRows(slot: Slot<number> | undefined): number {
  * inline calls and nodes that write nothing are passed over (T4: DS2-50).
  * "edge" is the start or the end of a paragraph, a heading body or a list
  * item's text; a table cell's and a footnote's content are blocks, whose
- * paragraphs have those edges (construction.md part 4).
+ * paragraphs have those edges (typst-emitter-construction.md part 4).
  */
 type Neighbour =
   | { readonly t: "edge" }
@@ -670,7 +670,7 @@ class Emitter {
    * it, when that is markup text of plain spaces and then ASCII digits; ""
    * right at a line start; undefined once anything else has been written.
    * Plain spaces and comments are trivia and keep the line start (kind.rs:369-378;
-   * R26). Digits end it, but Typst reads them and the markup written next as
+   * DS2-R26). Digits end it, but Typst reads them and the markup written next as
    * one token, since a node that writes nothing puts nothing between (T4:
    * DS2-68; markup.dot).
    */
@@ -678,7 +678,7 @@ class Emitter {
   private afterExpression = false;
   /** Nothing has been written since a content block's [ (DS2-42). */
   private justOpened = false;
-  /** A line comment was written; a newline is due before anything else (R3). */
+  /** A line comment was written; a newline is due before anything else (DS2-R3). */
   private newlineDue = false;
   /**
    * The kind of the last list written, and whether only white space, comments,
@@ -719,7 +719,7 @@ class Emitter {
       afterExpression: this.afterExpression,
     });
     this.last = lastChar(text);
-    // T4: R26 — plain spaces are trivia, which keeps the line start
+    // T4: DS2-R26 — plain spaces are trivia, which keeps the line start
     // (kind.rs:369-378); DS2-68 — digits after them are carried as the lead.
     const line = this.lead === undefined ? undefined : this.lead + text;
     this.lead = line !== undefined && LEAD.test(line) ? line : undefined;
@@ -729,12 +729,12 @@ class Emitter {
     this.afterMarkerItem = false;
   }
 
-  /** Whether the line start holds: only trivia has been written since it (R26). */
+  /** Whether the line start holds: only trivia has been written since it (DS2-R26). */
   private atLineStart(): boolean {
     return this.lead !== undefined && /^ *$/.test(this.lead);
   }
 
-  /** T4: R3 — a line comment is followed by a newline before anything else; none at the end. */
+  /** T4: DS2-R3 — a line comment is followed by a newline before anything else; none at the end. */
   lineComment(text: string): void {
     this.lit(text, "comment", { lineComment: true });
     this.newlineDue = true;
@@ -776,7 +776,7 @@ class Emitter {
         this.list(block.list, 0);
         return;
       case "table":
-        // T4: R19 (4) — the table call on several lines, as main writes it.
+        // T4: DS2-R19 (4) — the table call on several lines, as main writes it.
         this.lit("#table(\n  ");
         if (block.columns !== undefined) this.lit(`${block.columns},\n  `);
         block.cells.forEach((cell, i) => {
@@ -788,7 +788,7 @@ class Emitter {
         this.lit("\n)", "other", { expression: true });
         return;
       case "section":
-        // T4: DS2-49 — the comment, R3's newline, then the section's blocks.
+        // T4: DS2-49 — the comment, DS2-R3's newline, then the section's blocks.
         this.lineComment(block.comment);
         this.blocks(block.blocks);
         return;
@@ -805,7 +805,7 @@ class Emitter {
    * A list in marker form, or in function form when, since the last item of a
    * list of the same kind, only white space, comments, labels and the brackets
    * of calls that add only a style have been written (T4: DS2-34, DS2-53,
-   * R19 (1)). A list with no items writes nothing and is not a list for the
+   * DS2-R19 (1)). A list with no items writes nothing and is not a list for the
    * next one (T4: DS2-54).
    */
   private list(list: PList, depth: number): void {
@@ -885,7 +885,7 @@ class Emitter {
           this.lit(x.text, "comment");
           break;
         case "linebreak":
-          this.lit("\\ "); // construction.md line 8.5; lexer.rs:542-543
+          this.lit("\\ "); // typst-emitter-construction.md line 8.5; lexer.rs:542-543
           break;
         case "footnote":
           this.lit("#footnote[", "other", { opensBlock: true });
@@ -899,7 +899,7 @@ class Emitter {
     }
   }
 
-  /** Step 3: escape each stretch of markup text, from right to left (R7). */
+  /** Step 3: escape each stretch of markup text, from right to left (DS2-R7). */
   render(): string {
     const parts: string[] = new Array<string>(this.tokens.length);
     let next = "";
@@ -955,7 +955,7 @@ export function serialize(doc: TypstDocument): Serialized {
   const emit = new Emitter();
   if (page !== undefined) {
     emit.lit(page);
-    // T4: R9, R15 (2) — the blank-line join when blocks follow, one newline when none do.
+    // T4: DS2-R9, DS2-R15 (2) — the blank-line join when blocks follow, one newline when none do.
     emit.lit(blocks.length > 0 ? "\n\n" : "\n", "space");
   }
   emit.blocks(blocks);

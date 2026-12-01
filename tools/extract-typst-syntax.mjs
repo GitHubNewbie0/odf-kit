@@ -11,7 +11,7 @@
  * implementation at that version, and the generated header says so. Where
  * Typst's source calls into Rust's standard library, the row also cites that
  * library's source at tag 1.95.0, the toolchain Typst's release workflow
- * installs (the Typst row's second source, T4: P-9).
+ * installs (the Typst row's second source, T4: DS2-P9).
  *
  * Usage:
  *   node tools/extract-typst-syntax.mjs           write both files
@@ -45,7 +45,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T4: bump on any change that alters the generated output.
-const EXTRACTOR_VERSION = "1.11.0";
+const EXTRACTOR_VERSION = "1.12.0";
 const EXTRACTOR_NAME = "tools/extract-typst-syntax.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -63,7 +63,7 @@ const PIN = {
 // The two sets of texts a source can be under, each named by its path under
 // odf-kit-internal (a source's `root`). `pinned` is the line its
 // PROVENANCE.md must hold, so a re-pin of either stops the run.
-// T4: canon's Typst row, its two `sources:` entries; P-8, P-9.
+// T4: canon's Typst row, its two `sources:` entries; DS2-P8, DS2-P9.
 const TYPST_ROOT = "spec/typst/v0.15.1/";
 const RUST_ROOT = "spec/rust/1.95.0/";
 const ROOTS = {
@@ -236,7 +236,7 @@ const DIGITS = [..."0123456789"];
 const HEX = [...DIGITS, ..."abcdef", ..."ABCDEF"];
 const NEWLINES = ["\n", "\u000B", "\u000C", "\r", "\u0085", "\u2028", "\u2029"];
 
-// R2: the source's space_or_end (lexer.rs:658-663), in words.
+// DS2-R2: the source's space_or_end (lexer.rs:658-663), in words.
 const IS_WHITESPACE = "a character Rust's char::is_whitespace accepts";
 const SPACE_OR_END = `the end of the input, ${IS_WHITESPACE}, or the start of a comment, // or /*`;
 // T4: DS2-39 — the writer's white space: never narrower than Rust's, whatever
@@ -249,7 +249,7 @@ const WRITER_SPACE_OR_END = SPACE_OR_END.replace(
 // character above U+007F in its White_Space table.
 const IS_WHITESPACE_SOURCE = rs(CHAR_METHODS, "893-898");
 
-// T4: R26 — what a line start is and what keeps it, for the five rows whose
+// T4: DS2-R26 — what a line start is and what keeps it, for the five rows whose
 // condition is "at line start": the parser hands at_start to the first
 // expression of the line, and the spaces and comments before that expression
 // are trivia, skipped before the next token is taken.
@@ -298,7 +298,7 @@ const I64_TO_USIZE = [
  * literal where the source writes the set as a literal list, and kind "T3".
  * `when` is the source's condition, as the cited lines give it. `writerWhen`
  * and `choice` appear only where the writer's condition differs from `when`
- * (R12), `choice` naming the ruling that chose it (R1, DS2-38 and the like).
+ * (DS2-R12), `choice` naming the ruling that chose it (DS2-R1, DS2-38 and the like).
  * `chars` is empty where the condition is on the whole value, not on a
  * character in it.
  *
@@ -329,7 +329,7 @@ const ROWS = [
     writer: "escape",
     source: [src(AST, "1455-1474")],
     literal: { from: 0, parse: "escapeArms", set: ["\\", '"', "n", "r", "t", "u{"] },
-    basis: "R4",
+    basis: "DS2-R4",
   },
   {
     id: "string.rgb-hex",
@@ -538,7 +538,7 @@ const ROWS = [
     context: "font-size",
     chars: ["-", "\u2212"],
     when: "before the number: a token of its own (lexer.rs:883), read inside an argument list as a unary operator (parser.rs:610-621)",
-    // T4: DS2-11 (construction.md 5.3) \u2014 the writer writes String(n), whose
+    // T4: DS2-11 (typst-emitter-construction.md 5.3) \u2014 the writer writes String(n), whose
     // only sign is a leading -.
     writerWhen: "a leading - or no sign; U+2212 is left out",
     choice: "DS2-11",
@@ -600,7 +600,7 @@ const ROWS = [
       rs(NONZERO, "396-405"),
       rs(NICHE, "129"),
     ],
-    basis: "DS2-11; P-9",
+    basis: "DS2-11; DS2-P9",
   },
   {
     id: "integer.too-large",
@@ -622,7 +622,7 @@ const ROWS = [
       rs(UINT, "40"),
       rs(UINT, "51"),
     ],
-    basis: "DS2-11; DS2-40; P-9",
+    basis: "DS2-11; DS2-40; DS2-P9",
   },
   // T4: DS2-56, DS2-57, DS2-61 — how a table places its cells, beside the
   // spans and the column count this context's writer writes.
@@ -833,11 +833,11 @@ const ROWS = [
     chars: ["*"],
     when: "not in a word: the character before it or the one after it is absent, not alphanumeric, or of the Han, Hiragana, Katakana or Hangul script (lexer.rs:500, 640-656); and, anywhere, followed by / (104-111)",
     writerWhen: "always",
-    choice: "R1",
+    choice: "DS2-R1",
     effect: "strong emphasis (parser.rs:117); followed by /, an error",
     writer: "escape",
     source: [src(LEXER, "104-111"), src(LEXER, "500"), src(LEXER, "640-656"), src(PARSER, "117")],
-    basis: "R1",
+    basis: "DS2-R1",
   },
   {
     id: "markup.underscore",
@@ -845,11 +845,11 @@ const ROWS = [
     chars: ["_"],
     when: "not in a word: the character before it or the one after it is absent, not alphanumeric, or of the Han, Hiragana, Katakana or Hangul script (lexer.rs:501, 640-656)",
     writerWhen: "always",
-    choice: "R1",
+    choice: "DS2-R1",
     effect: "emphasis (parser.rs:118)",
     writer: "escape",
     source: [src(LEXER, "501"), src(LEXER, "640-656"), src(PARSER, "118")],
-    basis: "R1",
+    basis: "DS2-R1",
   },
   {
     id: "markup.quotes",
@@ -875,11 +875,11 @@ const ROWS = [
     chars: ["<"],
     when: "the next character is an identifier character: one the unicode_ident crate's is_xid_continue accepts, _ or - (lexer.rs:492, 1252-1254)",
     writerWhen: "always",
-    choice: "R1",
+    choice: "DS2-R1",
     effect: "starts a label (lexer.rs:586-597)",
     writer: "escape",
     source: [src(LEXER, "492"), src(LEXER, "586-597"), src(LEXER, "1252-1254")],
-    basis: "R1",
+    basis: "DS2-R1",
   },
   {
     id: "markup.at",
@@ -887,11 +887,11 @@ const ROWS = [
     chars: ["@"],
     when: "the next character is an identifier character: one the unicode_ident crate's is_xid_continue accepts, _ or - (lexer.rs:493, 1252-1254)",
     writerWhen: "always",
-    choice: "R1",
+    choice: "DS2-R1",
     effect: "starts a reference (lexer.rs:575-584)",
     writer: "escape",
     source: [src(LEXER, "493"), src(LEXER, "575-584"), src(LEXER, "1252-1254")],
-    basis: "R1",
+    basis: "DS2-R1",
   },
   {
     id: "markup.slash",
@@ -912,7 +912,7 @@ const ROWS = [
       IS_WHITESPACE_SOURCE,
       ...LINE_START_SOURCE,
     ],
-    basis: "R2; DS2-39; R26",
+    basis: "DS2-R2; DS2-39; DS2-R26",
   },
   {
     id: "markup.dash",
@@ -936,7 +936,7 @@ const ROWS = [
       IS_WHITESPACE_SOURCE,
       ...LINE_START_SOURCE,
     ],
-    basis: "R2; DS2-38; DS2-39; R26",
+    basis: "DS2-R2; DS2-38; DS2-39; DS2-R26",
   },
   {
     id: "markup.dot",
@@ -958,7 +958,7 @@ const ROWS = [
       IS_WHITESPACE_SOURCE,
       ...LINE_START_SOURCE,
     ],
-    basis: "R2; DS2-39; R26",
+    basis: "DS2-R2; DS2-39; DS2-R26",
   },
   {
     id: "markup.equals",
@@ -970,7 +970,7 @@ const ROWS = [
     effect: "a heading marker; otherwise text (lexer.rs:513; parser.rs:126-130)",
     writer: "escape",
     source: [src(LEXER, "511-514"), src(LEXER, "658-663"), src(PARSER, "119-130"), IS_WHITESPACE_SOURCE, ...LINE_START_SOURCE],
-    basis: "R2; DS2-19; R11; R26",
+    basis: "DS2-R2; DS2-19; DS2-R11; DS2-R26",
   },
   {
     id: "markup.plus",
@@ -982,7 +982,7 @@ const ROWS = [
     effect: "an enum marker",
     writer: "escape",
     source: [src(LEXER, "516"), src(LEXER, "658-663"), src(PARSER, "119-130"), IS_WHITESPACE_SOURCE, ...LINE_START_SOURCE],
-    basis: "R2; DS2-39; R26",
+    basis: "DS2-R2; DS2-39; DS2-R26",
   },
   {
     id: "markup.after-expression",
@@ -1012,7 +1012,7 @@ const ROWS = [
       src(PARSER, "780"),
     ],
     literal: { from: 0, parse: "charLiterals", set: NEWLINES },
-    basis: "DS2-16; R16",
+    basis: "DS2-16; DS2-R16",
   },
   {
     id: "markup.space-run",
@@ -1292,7 +1292,7 @@ const ROWS = [
       src(AST, "803-810"),
       IS_WHITESPACE_SOURCE,
     ],
-    basis: "DS2-22; R2; DS2-41",
+    basis: "DS2-22; DS2-R2; DS2-41",
   },
   {
     id: "heading.function-form",
@@ -1322,7 +1322,7 @@ const ROWS = [
     effect: "the label ends the heading's body, so what follows it is not in the heading (parser.rs:171-178)",
     writer: "other-form",
     source: [src(PARSER, "171-178"), src(PARSER, "778-786")],
-    basis: "DS2-22; R15",
+    basis: "DS2-22; DS2-R15",
   },
 
   // ── Identifier from a closed list ──────────────────────────────────
@@ -1465,7 +1465,7 @@ for (const r of ROWS) {
     fail(`${r.id}: writerWhen and choice go together`);
   }
   // T4: a choice names one ruling, or several joined by "; " (markup.dash: DS2-38; DS2-39).
-  if (r.choice !== undefined && !r.choice.split("; ").every((c) => /^(DS2-[1-9][0-9]*|R(1[01]|[1-9]))$/.test(c))) {
+  if (r.choice !== undefined && !r.choice.split("; ").every((c) => /^(DS2-[1-9][0-9]*|DS2-R(1[01]|[1-9]))$/.test(c))) {
     fail(`${r.id}: choice ${r.choice} is not a list of ruling IDs`);
   }
   for (const s of r.source) {
@@ -1518,7 +1518,7 @@ for (const ch of stopSet) {
 const withSha = (s) => ({ root: s.root, file: s.file, lines: s.lines, sha256: sha256(cited(s)) });
 
 // Why Rust's texts are at 1.95.0: the toolchain Typst's release workflow
-// installs at the pin (release.yml:48-49). T4: P-9.
+// installs at the pin (release.yml:48-49). T4: DS2-P9.
 const TOOLCHAIN = src(RELEASE, "48-49");
 
 const rowsOut = ROWS.map((r) => ({

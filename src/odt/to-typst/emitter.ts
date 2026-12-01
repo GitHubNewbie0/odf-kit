@@ -134,7 +134,7 @@ export interface TypstEmitOptions {
 //
 // T4: DS2-1 — each function below returns nodes of the engine's tree and
 // builds no Typst text; a document value goes only into a typed slot, and the
-// serializer writes it through that slot's writer. R18 (3) — each slot names
+// serializer writes it through that slot's writer. DS2-R18 (3) — each slot names
 // where its value came from: the model type and the field's path in it, the
 // way the DOCX reader's warnings name an element and its attribute.
 
@@ -145,7 +145,7 @@ function maybe<T>(value: T | undefined, where: string, field: string): Slot<T> |
 
 /**
  * A block that writes nothing and is joined like any other block, where the
- * emitter wrote an empty string for one (T4: R19 (3)).
+ * emitter wrote an empty string for one (T4: DS2-R19 (3)).
  */
 const EMPTY_BLOCK: Block = { kind: "paragraph", inlines: [] };
 
@@ -199,7 +199,7 @@ function mapBlock(node: BodyNode, options?: TypstEmitOptions): Block[] {
     case "list":
       return [mapList(node, options)];
     case "table":
-      // T4: DS2-30, R19 (3) — a table with no rows writes nothing.
+      // T4: DS2-30, DS2-R19 (3) — a table with no rows writes nothing.
       return [node.rows.length === 0 ? EMPTY_BLOCK : mapTable(node, options)];
     case "section":
       // T4: DS2-8, DS2-49 — the name goes to the line comment's slot.
@@ -222,7 +222,7 @@ function mapBlock(node: BodyNode, options?: TypstEmitOptions): Block[] {
 }
 
 /**
- * T4: construction.md line 8.3 — justify is written #par(justify: true)[…];
+ * T4: typst-emitter-construction.md line 8.3 — justify is written #par(justify: true)[…];
  * line 8.13 — any other alignment goes to the identifier writer as the model
  * holds it, which writes the five words it knows and leaves out any other.
  */
@@ -241,7 +241,7 @@ function mapParagraph(node: ParagraphNode, options?: TypstEmitOptions): Block {
   };
 }
 
-/** T4: DS2-23, DS2-34, DS2-42, DS2-43, DS2-53, DS2-54, R23 — the engine decides the form. */
+/** T4: DS2-23, DS2-34, DS2-42, DS2-43, DS2-53, DS2-54, DS2-R23 — the engine decides the form. */
 function mapList(node: ListNode, options?: TypstEmitOptions): List {
   return {
     kind: "list",
@@ -254,10 +254,10 @@ function mapList(node: ListNode, options?: TypstEmitOptions): List {
 }
 
 /**
- * T4: construction.md part 4 — in "changes" mode an insertion is underlined
+ * T4: typst-emitter-construction.md part 4 — in "changes" mode an insertion is underlined
  * and a deletion struck through; a format change, and a change in any other
  * mode, gives its blocks with no wrapper, or the empty block when it has none
- * (R19 (3)). Line 8.14 — any other changeType in "changes" mode throws,
+ * (DS2-R19 (3)). Line 8.14 — any other changeType in "changes" mode throws,
  * naming it (DS2-4's form).
  */
 function mapTrackedChange(node: TrackedChangeNode, options?: TypstEmitOptions): Block[] {
@@ -285,7 +285,7 @@ function mapTrackedChange(node: TrackedChangeNode, options?: TypstEmitOptions): 
 
 /**
  * A span the engine is handed: any but an absent one or a number of 1 or less
- * (construction.md line 8.8; R25 (1)). T4: DS2-69 — a value of another type,
+ * (typst-emitter-construction.md line 8.8; DS2-R25 (1)). T4: DS2-69 — a value of another type,
  * which only a model built in code holds, goes to the integer writer, which
  * writes it or leaves it out and records the loss (DS2-3, DS2-5, DS2-11).
  */
@@ -295,11 +295,11 @@ function span(value: number | undefined, field: string): Slot<number> | undefine
 }
 
 /**
- * T4: construction.md lines 8.8 to 8.10, DS2-24.
+ * T4: typst-emitter-construction.md lines 8.8 to 8.10, DS2-24.
  * - The column count is the widest row's: in each row, the columns each cell
  *   covers, plus the columns that a row span from a row above still holds. A
  *   span covers what the engine writes for it (spanColumns, spanRows): a span
- *   left out counts as absent, so one column or one row (DS2-11, R25 (1)), and
+ *   left out counts as absent, so one column or one row (DS2-11, DS2-R25 (1)), and
  *   a column span above 1000 covers 1000 (DS2-61).
  * - The cells are handed row by row; the engine places them, pads a short row
  *   and cuts a span that does not fit (DS2-56, DS2-57).
@@ -309,7 +309,7 @@ function span(value: number | undefined, field: string): Slot<number> | undefine
  *   column: the model keeps no list of the table's columns, and the reader
  *   puts a column's width on the cell that starts at that column. An entry is
  *   undefined where that cell has no width; the engine writes 1fr there
- *   (R22 (3)). Otherwise no width is handed, and none is recorded as lost
+ *   (DS2-R22 (3)). Otherwise no width is handed, and none is recorded as lost
  *   (DS2-55).
  */
 function mapTable(node: TableNode, options?: TypstEmitOptions): Table {
@@ -367,7 +367,7 @@ function mapInlines(nodes: readonly InlineNode[], options?: TypstEmitOptions): I
 
 /**
  * One model inline node as engine inline nodes; a node that writes nothing
- * gives none, so the text on its two sides meets (T4: R22 (6)).
+ * gives none, so the text on its two sides meets (T4: DS2-R22 (6)).
  *
  * TextSpan has no `kind` property; all other InlineNode types do. The switch
  * is exhaustive over the remaining kinds (T4: LEAD-044): the `never`
@@ -382,11 +382,11 @@ function mapInline(node: InlineNode, options?: TypstEmitOptions): Inline[] {
     case "image":
       return [mapImage(node)];
     case "note":
-      // T4: construction.md part 4 — a footnote around the note's blocks; an endnote too.
+      // T4: typst-emitter-construction.md part 4 — a footnote around the note's blocks; an endnote too.
       return [{ kind: "footnote", blocks: mapBlocks(node.body, options) }];
     case "bookmark":
       // T4: DS2-21 — a point or a start is a label, an end writes nothing;
-      // construction.md line 8.12 is carried.
+      // typst-emitter-construction.md line 8.12 is carried.
       return node.position === "end"
         ? []
         : [{ kind: "label", name: { value: node.name, where: "BookmarkNode", field: "name" } }];
@@ -401,7 +401,7 @@ function mapInline(node: InlineNode, options?: TypstEmitOptions): Inline[] {
   }
 }
 
-/** The calls around a span's text, innermost first, with the flag that asks for each (T4: R5; DS2-7). */
+/** The calls around a span's text, innermost first, with the flag that asks for each (T4: DS2-R5; DS2-7). */
 const SPAN_CALLS: readonly (readonly [StyleName, keyof TextSpan])[] = [
   ["super", "superscript"],
   ["sub", "subscript"],
@@ -412,9 +412,9 @@ const SPAN_CALLS: readonly (readonly [StyleName, keyof TextSpan])[] = [
 ];
 
 /**
- * T4: R5 — the span's text wrapped, innermost first, in super, sub, strike,
+ * T4: DS2-R5 — the span's text wrapped, innermost first, in super, sub, strike,
  * underline, emph and strong, then highlight, then text(fill, size, font),
- * then link outermost. construction.md part 4 — a line break is a line break
+ * then link outermost. typst-emitter-construction.md part 4 — a line break is a line break
  * and nothing else (lines 8.5, 8.6); a hidden span gives no node.
  */
 function mapSpan(span: TextSpan): Inline[] {
@@ -442,7 +442,7 @@ function mapSpan(span: TextSpan): Inline[] {
       kind: "text-style",
       fill: maybe(style.fontColor, "TextSpan", "style.fontColor"),
       size: maybe(style.fontSize, "TextSpan", "style.fontSize"),
-      // T4: construction.md line 8.11, carried — the reader's family list is one font name.
+      // T4: typst-emitter-construction.md line 8.11, carried — the reader's family list is one font name.
       font: maybe(style.fontFamily, "TextSpan", "style.fontFamily"),
       body: [out],
     };
@@ -468,7 +468,7 @@ function mapImage(node: ImageNode): Inline {
   };
 }
 
-/** T4: construction.md lines 8.1 and 8.2 for the page fields; any other field is its value as text. */
+/** T4: typst-emitter-construction.md lines 8.1 and 8.2 for the page fields; any other field is its value as text. */
 function mapField(node: FieldNode): Inline {
   switch (node.fieldType) {
     case "pageNumber":

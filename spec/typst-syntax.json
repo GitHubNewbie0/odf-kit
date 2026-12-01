@@ -4,7 +4,7 @@
     "file": "typst-syntax.json",
     "extractor": {
       "name": "tools/extract-typst-syntax.mjs",
-      "version": "1.11.0"
+      "version": "1.12.0"
     },
     "authority": {
       "format": "Typst",
@@ -2086,7 +2086,7 @@
       ],
       "when": "not in a word: the character before it or the one after it is absent, not alphanumeric, or of the Han, Hiragana, Katakana or Hangul script (lexer.rs:500, 640-656); and, anywhere, followed by / (104-111)",
       "writerWhen": "always",
-      "choice": "R1",
+      "choice": "DS2-R1",
       "effect": "strong emphasis (parser.rs:117); followed by /, an error",
       "writer": "escape",
       "source": [
@@ -2125,7 +2125,7 @@
       ],
       "when": "not in a word: the character before it or the one after it is absent, not alphanumeric, or of the Han, Hiragana, Katakana or Hangul script (lexer.rs:501, 640-656)",
       "writerWhen": "always",
-      "choice": "R1",
+      "choice": "DS2-R1",
       "effect": "emphasis (parser.rs:118)",
       "writer": "escape",
       "source": [
@@ -2209,7 +2209,7 @@
       ],
       "when": "the next character is an identifier character: one the unicode_ident crate's is_xid_continue accepts, _ or - (lexer.rs:492, 1252-1254)",
       "writerWhen": "always",
-      "choice": "R1",
+      "choice": "DS2-R1",
       "effect": "starts a label (lexer.rs:586-597)",
       "writer": "escape",
       "source": [
@@ -2242,7 +2242,7 @@
       ],
       "when": "the next character is an identifier character: one the unicode_ident crate's is_xid_continue accepts, _ or - (lexer.rs:493, 1252-1254)",
       "writerWhen": "always",
-      "choice": "R1",
+      "choice": "DS2-R1",
       "effect": "starts a reference (lexer.rs:575-584)",
       "writer": "escape",
       "source": [

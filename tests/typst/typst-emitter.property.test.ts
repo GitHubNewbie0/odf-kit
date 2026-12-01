@@ -5,12 +5,12 @@
 // Typst compiler, @myriaddreamin/typst-ts-node-compiler 0.8.0-rc4, a build that
 // reports Typst 0.15.1 (T4: DS2-63; devDependency, declared exact; DS1-23's form).
 // What Typst reads back must be the model's structure and values, as the
-// rulings change them, and nothing else (construction.md 9.1).
+// rulings change them, and nothing else (typst-emitter-construction.md 9.1).
 //
 // The properties:
 //  1. The compiler is the pinned one: it loads, and sys.version is 0.15.1
 //     (T4: DS2-26). If it cannot be loaded, or reports another version, every
-//     test here fails and says so; none is skipped (T4: P-18).
+//     test here fails and says so; none is skipped (T4: DS2-P18).
 //  2. The text compiles with no error (warnings are allowed: line 8.11 and
 //     line 8.12 are carried and warn).
 //  3. Typst reads back the model's structure and nothing else: blocks and
@@ -43,7 +43,7 @@
 //    evaluated content into metadata, so a query returns the whole content
 //    tree. Every node of it must be of a kind in READ_KEYS, with only the
 //    fields listed there; an empty sequence, which is what DS2-58's #[] holds
-//    (R28), is nothing wherever it stands. The same main file includes the
+//    (DS2-R28), is nothing wherever it stands. The same main file includes the
 //    text once more, with a show rule on table that records each table's
 //    columns exactly and gives the table a number, and a show rule on
 //    table.cell that records the column, row, column span and row span Typst
@@ -66,11 +66,11 @@
 //    operations from the text Typst is handed (T4: DS2-36).
 //
 // The expected side is computed in this file from the model and the rulings:
-// the mapping of construction.md part 4 (R5's order of calls, R25 (4)), the
+// the mapping of typst-emitter-construction.md part 4 (DS2-R5's order of calls, DS2-R25 (4)), the
 // rewrites of DS2-16, DS2-17 and DS2-37 (each newline character and each tab
 // is a space; every other space is kept, DS2-17, DS2-50), the table rules of
-// line 8.9 with R22 (3), R25 (1), DS2-55 and DS2-61, the placement of each
-// table's cells (DS2-56, DS2-57, R27 (5) and (6)), and DS2-11 (a value a
+// line 8.9 with DS2-R22 (3), DS2-R25 (1), DS2-55 and DS2-61, the placement of each
+// table's cells (DS2-56, DS2-57, DS2-R27 (5) and (6)), and DS2-11 (a value a
 // writer leaves out is absent). Where it has to know whether a writer leaves
 // a value out, it asks the engine's own writer, as style-attr.property.test.ts
 // asks the check itself. So this test catches a value that gets through and
@@ -117,7 +117,7 @@
 //  - After the page rule, an empty body text may follow one newline or two,
 //    because a block can write no text (a list with no items), so the
 //    serializer's join before an empty body text is not fixed by the body
-//    (T4: R29; pagePrefix below).
+//    (T4: DS2-R29; pagePrefix below).
 //  - The compiler takes its fonts from the machine it runs on, so line heights
 //    and line breaks can differ between machines. The properties compare
 //    structure and values, not layout.
@@ -189,7 +189,7 @@ fc.configureGlobal({ seed });
 const NUM_RUNS = 150;
 const TIMEOUT_MS = 120_000;
 
-// ─── The compiler (T4: DS2-26, P-18) ───────────────────────────────────
+// ─── The compiler (T4: DS2-26, DS2-P18) ───────────────────────────────────
 
 /** The version the emitter's output is written for and tested with (T4: DS2-25, DS2-26). */
 const PINNED_TYPST = "0.15.1";
@@ -206,10 +206,10 @@ try {
   loadError = String(error);
 }
 
-/** The compiler, or an error that says it could not be loaded (T4: P-18 — never a skip). */
+/** The compiler, or an error that says it could not be loaded (T4: DS2-P18 — never a skip). */
 function typst(): Compiler {
   if (loaded === undefined)
-    throw new Error(`the Typst compiler could not be loaded (T4: DS2-26, P-18): ${loadError}`);
+    throw new Error(`the Typst compiler could not be loaded (T4: DS2-26, DS2-P18): ${loadError}`);
   return loaded;
 }
 
@@ -483,7 +483,7 @@ class TreeReader {
     }
     switch (node.func) {
       case "sequence":
-        // An empty sequence, such as DS2-58's #[] (R28), adds nothing wherever it stands.
+        // An empty sequence, such as DS2-58's #[] (DS2-R28), adds nothing wherever it stands.
         for (const child of node.children as unknown[]) this.walk(child, marks, g);
         return;
       case "text":
@@ -802,7 +802,7 @@ const COLUMN_SPAN_LIMIT = 1000n;
 /**
  * A span as the integer writer writes it, or undefined for none: line 8.8
  * hands no span of 1 or less, and a span the writer leaves out counts as
- * absent, so it covers one (T4: R25 (1), DS2-11).
+ * absent, so it covers one (T4: DS2-R25 (1), DS2-11).
  */
 function writtenSpan(v: number | undefined): number | undefined {
   if (v === undefined || !(v > 1)) return undefined;
@@ -814,7 +814,7 @@ function writtenSpan(v: number | undefined): number | undefined {
  * What a column span covers before any cut. Its value is made text once
  * (DS2-5); an integer above 1000 in plain digits, however large, covers 1000
  * (T4: DS2-61); one whose text is not plain digits, such as 1e21, is left to
- * the integer writer (R27 (3)).
+ * the integer writer (DS2-R27 (3)).
  */
 function columnSpan(v: number | undefined): number | undefined {
   if (v === undefined || !(v > 1)) return undefined;
@@ -841,7 +841,7 @@ interface PlacedRow {
 }
 
 /**
- * Where each cell of a table stands, from the rulings (T4: DS2-56, DS2-57, R27
+ * Where each cell of a table stands, from the rulings (T4: DS2-56, DS2-57, DS2-R27
  * (5) and (6)). Row by row, each cell takes its row's first column, after the
  * cells before it, that no row span from above holds; its column span is cut
  * to the run of free columns from there to the first held column or the
@@ -898,12 +898,12 @@ function placement(places: readonly Place[]): string {
 }
 
 /**
- * A table with cells and no columns written: the rulings place nothing (R27
+ * A table with cells and no columns written: the rulings place nothing (DS2-R27
  * (6)), so no place is expected. The generators below cannot draw one (the
  * count is left out only above 2^32 - 1 columns, DS2-40); if one is drawn,
  * the comparison reports it rather than leaving its cells out.
  */
-const UNPLACED = "a table whose cells are not placed (R27 (6))";
+const UNPLACED = "a table whose cells are not placed (DS2-R27 (6))";
 
 type Mode = TypstEmitOptions["trackedChanges"];
 
@@ -955,11 +955,11 @@ class Expected {
       case "list":
         return this.list(node, marks);
       case "table":
-        return node.rows.length === 0 ? [] : [this.table(node, marks)]; // DS2-30, R19 (3)
+        return node.rows.length === 0 ? [] : [this.table(node, marks)]; // DS2-30, DS2-R19 (3)
       case "section":
         return this.blocks(node.body, marks); // DS2-8, DS2-49: a comment, then the blocks
       case "tracked-change": {
-        // construction.md part 4; R19 (3): an empty change in other modes writes nothing.
+        // typst-emitter-construction.md part 4; DS2-R19 (3): an empty change in other modes writes nothing.
         if (this.mode !== "changes" || node.changeType === "format-change")
           return this.blocks(node.body, marks);
         const call = node.changeType === "insertion" ? "underline" : "strike";
@@ -970,7 +970,7 @@ class Expected {
     }
   }
 
-  /** T4: DS2-23, DS2-34, DS2-53, DS2-54, R23 — each list with items is one list of its kind in Typst. */
+  /** T4: DS2-23, DS2-34, DS2-53, DS2-54, DS2-R23 — each list with items is one list of its kind in Typst. */
   private list(node: ListNode, marks: Marks): Block[] {
     if (node.items.length === 0) return [];
     this.lists.push(`${node.ordered ? "enum" : "list"}:${node.items.length}`);
@@ -984,7 +984,7 @@ class Expected {
   }
 
   /**
-   * T4: construction.md lines 8.8 to 8.10, DS2-24, R22 (3), R25 (1), DS2-55,
+   * T4: typst-emitter-construction.md lines 8.8 to 8.10, DS2-24, DS2-R22 (3), DS2-R25 (1), DS2-55,
    * DS2-61. The columns are the widest row's, counting what each span covers
    * and the columns row spans from above hold. Widths only when the first row
    * gives one cell per column, 1fr where none is written; else the count. The
@@ -1032,14 +1032,14 @@ class Expected {
       exact = [];
     }
     this.columns.push(exact.join(","));
-    // R27 (6): placed against the widths' count when the tuple is written, else the count written.
+    // DS2-R27 (6): placed against the widths' count when the tuple is written, else the count written.
     const placed = placeCells(node, tracks === null ? undefined : tracks.length);
     const cells: Cell[] = [];
     node.rows.forEach((row, r) => {
       row.cells.forEach((cell, i) => {
         const at = placed.rows[r].cells[i];
         cells.push({
-          ...(at.colspan > 1 ? { colspan: at.colspan } : {}), // R27 (5): a span of 1 is not written
+          ...(at.colspan > 1 ? { colspan: at.colspan } : {}), // DS2-R27 (5): a span of 1 is not written
           ...(at.rowspan > 1 ? { rowspan: at.rowspan } : {}),
           content: this.cell(cell, marks),
         });
@@ -1085,9 +1085,9 @@ class Expected {
     }
   }
 
-  /** T4: R5's order, outermost first: link, text, highlight, strong, emph, underline, strike, sub, super. */
+  /** T4: DS2-R5's order, outermost first: link, text, highlight, strong, emph, underline, strike, sub, super. */
   private span(span: TextSpan, marks: Marks): Leaf[] {
-    if (span.lineBreak) return [{ k: "linebreak", m: marks }]; // R25 (4): no wrapper
+    if (span.lineBreak) return [{ k: "linebreak", m: marks }]; // DS2-R25 (4): no wrapper
     if (span.hidden) return [];
     const calls: string[] = [];
     if (span.href !== undefined && writes((o) => writeString(span.href, o, "link")) !== undefined) {
@@ -1150,7 +1150,7 @@ const PAGE_RULE = /^#set page\((?:[^()\n]|\([^()\n]*\))*\)$/;
 /**
  * T4: DS2-66 — the full text is its page rule followed by exactly the body
  * text, the emitter's text for the same model without its page layout. The
- * form is the serializer's join (R9, R15 (2)): when a page argument is
+ * form is the serializer's join (DS2-R9, DS2-R15 (2)): when a page argument is
  * written, the rule and then a blank line when blocks follow, one newline
  * when none do; when none is written, nothing (DS2-11). A block can write no
  * text (a list with no items), so an empty body text may follow either; a
@@ -1402,7 +1402,7 @@ const LINE_START = [
   "/",
   "1.",
   "-?",
-  // R26: each marker after one plain space, which keeps the line start.
+  // DS2-R26: each marker after one plain space, which keeps the line start.
   " - ",
   " + ",
   " = ",
@@ -1523,7 +1523,7 @@ const colour = fc.oneof(
  * The digits of a length's number: up to 400 before the point, with extra
  * weight at DS2-60's bound of 30 (30 and 31) and where Typst's own limits lie
  * (300 to 310 digits: a width of 1 and 309 zeros in cm is infinite to it). A
- * leading 0 is drawn too: leading zeros count among the 30 (R27 (2)).
+ * leading 0 is drawn too: leading zeros count among the 30 (DS2-R27 (2)).
  */
 const longNumber = fc
   .tuple(
@@ -1562,8 +1562,8 @@ const level = fc.oneof(
   },
 );
 
-// A span: 1 to 4, or every value the integer writer leaves out (R25 (1)),
-// with 1e21, whose text is not plain digits (R27 (3)), as often as each other;
+// A span: 1 to 4, or every value the integer writer leaves out (DS2-R25 (1)),
+// with 1e21, whose text is not plain digits (DS2-R27 (3)), as often as each other;
 // and at a weight of 1 in 9 the large spans of DS2-61 and DS2-40 (1000, 1001,
 // 65535, 2^32 − 1), for both spans. 2^32, 2^53 and 2^63 are plain digits, so a
 // column span of one is written 1000 (DS2-61) and a row span of one is left
@@ -1899,7 +1899,7 @@ function report(o: Observation, problems: readonly string[]): string {
 // ─── The properties ────────────────────────────────────────────────────
 
 describe("the Typst emitter's output read back by the pinned compiler (T4: DS2-9, DS2-26)", () => {
-  test("property 1: the compiler loads and is Typst 0.15.1 (T4: DS2-26, P-18)", () => {
+  test("property 1: the compiler loads and is Typst 0.15.1 (T4: DS2-26, DS2-P18)", () => {
     const c = compile("#metadata(str(sys.version)) <odf-kit-version>\n");
     expect(c.errors).toEqual([]);
     const [version] = query(c, "<odf-kit-version>", "value");
@@ -1907,7 +1907,7 @@ describe("the Typst emitter's output read back by the pinned compiler (T4: DS2-9
   });
 
   test(
-    "property 2: the output compiles, whatever the model's fields hold (T4: DS2-11, DS2-12, construction.md 9.1)",
+    "property 2: the output compiles, whatever the model's fields hold (T4: DS2-11, DS2-12, typst-emitter-construction.md 9.1)",
     () => {
       fc.assert(
         fc.property(model, modes, (m, mode) => {
@@ -1923,7 +1923,7 @@ describe("the Typst emitter's output read back by the pinned compiler (T4: DS2-9
   );
 
   test(
-    "property 3: Typst reads back the model's structure and nothing else (T4: DS2-1, DS2-22, DS2-23, DS2-34, construction.md part 4, line 8.9)",
+    "property 3: Typst reads back the model's structure and nothing else (T4: DS2-1, DS2-22, DS2-23, DS2-34, typst-emitter-construction.md part 4, line 8.9)",
     () => {
       fc.assert(
         fc.property(model, modes, (m, mode) => {
@@ -1952,11 +1952,11 @@ describe("the Typst emitter's output read back by the pinned compiler (T4: DS2-9
     TIMEOUT_MS,
   );
 
-  // T4: R32 (1) — one fixed case for the page-prefix check's DS2-71 branch,
+  // T4: DS2-R32 (1) — one fixed case for the page-prefix check's DS2-71 branch,
   // which no drawn case reaches. It draws nothing, so the properties' draws
   // stay as they were (DS2-70).
   test(
-    "the page-prefix check with a page rule written and a body that opens with U+FEFF (T4: DS2-66, DS2-71, R32 (1))",
+    "the page-prefix check with a page rule written and a body that opens with U+FEFF (T4: DS2-66, DS2-71, DS2-R32 (1))",
     () => {
       const m = {
         metadata: {},

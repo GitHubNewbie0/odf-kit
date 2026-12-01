@@ -10,8 +10,8 @@
  * rulings shape.
  *
  * T4: DS2-2, DS2-28 — the extraction is committed before the engine; rows quote
- * no Typst code, only file, lines and sha256. P-8, P-9 — the Rust texts are a
- * second root. P-10 — all of Typst's crates/ and docs/ at the pin are on disk,
+ * no Typst code, only file, lines and sha256. DS2-P8, DS2-P9 — the Rust texts are a
+ * second root. DS2-P10 — all of Typst's crates/ and docs/ at the pin are on disk,
  * so a row can follow a value past the parser into evaluation, realization and
  * layout. The comparison of the engine's table with these rows is added when
  * the engine exists.
@@ -68,7 +68,7 @@ function row(id: string): Row {
   return r;
 }
 
-// T4: P-9 — the two roots a source can be under.
+// T4: DS2-P9 — the two roots a source can be under.
 const TYPST = "spec/typst/v0.15.1/";
 const RUST = "spec/rust/1.95.0/";
 
@@ -133,7 +133,7 @@ const CONTEXTS = [
 ];
 
 // T4: DS2-28 — the row form of the extraction, with the writerWhen and
-// choice fields that carry R1 and DS2-38.
+// choice fields that carry DS2-R1 and DS2-38.
 const WRITERS = ["as-is", "escape", "other-form", "leave-out"];
 const REQUIRED = ["id", "context", "chars", "when", "effect", "writer", "source", "kind"];
 const OPTIONAL = ["writerWhen", "choice", "literal"];
@@ -200,7 +200,7 @@ describe("every row has the extraction's row form (DS2-28)", () => {
       expect([c, data.rows.some((r) => r.context === c)]).toEqual([c, true]);
   });
 
-  it("has sources that each name a root, a file, a line range and a sha256 (DS2-28; P-9)", () => {
+  it("has sources that each name a root, a file, a line range and a sha256 (DS2-28; DS2-P9)", () => {
     for (const r of data.rows) {
       expect(r.source.length).toBeGreaterThan(0);
       for (const s of r.source) {
@@ -224,14 +224,14 @@ describe("every row has the extraction's row form (DS2-28)", () => {
       ]);
       if (r.choice !== undefined)
         expect(r.choice).toMatch(
-          /^(DS2-[1-9][0-9]*|R(1[01]|[1-9]))(; (DS2-[1-9][0-9]*|R(1[01]|[1-9])))*$/,
+          /^(DS2-[1-9][0-9]*|DS2-R(1[01]|[1-9]))(; (DS2-[1-9][0-9]*|DS2-R(1[01]|[1-9])))*$/,
         );
     }
   });
 
-  // T4: P-9 — every source is under one of the two roots: Typst's texts, or the
+  // T4: DS2-P9 — every source is under one of the two roots: Typst's texts, or the
   // parts of Rust's standard library Typst's source relies on.
-  it("P-9: every source has a root, spec/typst/v0.15.1/ or spec/rust/1.95.0/", () => {
+  it("DS2-P9: every source has a root, spec/typst/v0.15.1/ or spec/rust/1.95.0/", () => {
     const roots = new Set<string>();
     for (const r of data.rows)
       for (const s of r.source) {
@@ -265,42 +265,48 @@ describe("rows whose form the extraction ruling fixes (DS2-28)", () => {
 });
 
 describe("rows the corrections and rulings shape", () => {
-  // T4: R1 — M6, M7, M10, M11 state the source's condition; the writer escapes always.
+  // T4: DS2-R1 — M6, M7, M10, M11 state the source's condition; the writer escapes always.
   it.each([
     ["markup.star", "*", 500, 500],
     ["markup.underscore", "_", 501, 501],
     ["markup.less-than", "<", 492, 492],
     ["markup.at", "@", 493, 493],
-  ])("R1: %s (%s) has the source's condition, writerWhen always, choice R1", (id, ch, a, b) => {
-    const r = row(id);
-    expect(r.context).toBe("markup-text");
-    expect(r.chars).toEqual([ch]);
-    expect(r.when).not.toBe("always");
-    expect(r.writerWhen).toBe("always");
-    expect(r.choice).toBe("R1");
-    expect(r.writer).toBe("escape");
-    expect(cites(r, LEXER, a, b)).toBe(true);
-  });
+  ])(
+    "DS2-R1: %s (%s) has the source's condition, writerWhen always, choice DS2-R1",
+    (id, ch, a, b) => {
+      const r = row(id);
+      expect(r.context).toBe("markup-text");
+      expect(r.chars).toEqual([ch]);
+      expect(r.when).not.toBe("always");
+      expect(r.writerWhen).toBe("always");
+      expect(r.choice).toBe("DS2-R1");
+      expect(r.writer).toBe("escape");
+      expect(cites(r, LEXER, a, b)).toBe(true);
+    },
+  );
 
-  // T4: R1 — `*` and `_` are significant only outside a word (lexer.rs:640-656).
-  it.each(["markup.star", "markup.underscore"])("R1: %s cites in_word, lexer.rs:640-656", (id) => {
-    expect(cites(row(id), LEXER, 640, 656)).toBe(true);
-    expect(row(id).when).toMatch(/word/);
-  });
+  // T4: DS2-R1 — `*` and `_` are significant only outside a word (lexer.rs:640-656).
+  it.each(["markup.star", "markup.underscore"])(
+    "DS2-R1: %s cites in_word, lexer.rs:640-656",
+    (id) => {
+      expect(cites(row(id), LEXER, 640, 656)).toBe(true);
+      expect(row(id).when).toMatch(/word/);
+    },
+  );
 
-  // T4: R1 — `<` and `@` are significant only before an identifier character.
-  it.each(["markup.less-than", "markup.at"])("R1: %s names an identifier character", (id) => {
+  // T4: DS2-R1 — `<` and `@` are significant only before an identifier character.
+  it.each(["markup.less-than", "markup.at"])("DS2-R1: %s names an identifier character", (id) => {
     expect(row(id).when).toMatch(/identifier character/);
   });
 
-  // T4: R2 — M12 to M16 use space_or_end, lexer.rs:658-663, stated in words.
+  // T4: DS2-R2 — M12 to M16 use space_or_end, lexer.rs:658-663, stated in words.
   it.each([
     ["markup.slash", "/"],
     ["markup.dash", "-"],
     ["markup.dot", "."],
     ["markup.equals", "="],
     ["markup.plus", "+"],
-  ])("R2: %s (%s) cites space_or_end and says what it accepts", (id, ch) => {
+  ])("DS2-R2: %s (%s) cites space_or_end and says what it accepts", (id, ch) => {
     const r = row(id);
     expect(r.chars).toEqual([ch]);
     expect(cites(r, LEXER, 658, 663)).toBe(true);
@@ -309,8 +315,8 @@ describe("rows the corrections and rulings shape", () => {
     expect(r.when).toMatch(/start of a comment/);
   });
 
-  // T4: R4 — the string-escape literal takes in the \u{ arm at ast.rs:1461.
-  it("R4: string.escape-sequences parses its literal from lines that take in ast.rs:1461", () => {
+  // T4: DS2-R4 — the string-escape literal takes in the \u{ arm at ast.rs:1461.
+  it("DS2-R4: string.escape-sequences parses its literal from lines that take in ast.rs:1461", () => {
     const r = row("string.escape-sequences");
     expect(r.context).toBe("string");
     expect(r.literal).toEqual(["\\", '"', "n", "r", "t", "u{"]);
@@ -391,7 +397,7 @@ describe("rows the corrections and rulings shape", () => {
   });
 });
 
-describe("markup: white space after a marker (R2, DS2-39)", () => {
+describe("markup: white space after a marker (DS2-R2, DS2-39)", () => {
   const WIDER = "U+0020, U+0009 to U+000D or any character above U+007F";
 
   // T4: DS2-39 — the writer's white space is wider than Rust's is_whitespace.
@@ -410,7 +416,7 @@ describe("markup: white space after a marker (R2, DS2-39)", () => {
     expect(r.choice).toBe(choice);
   });
 
-  // T4: R2, DS2-39 — Rust 1.95.0's char::is_whitespace, cited wherever space_or_end is.
+  // T4: DS2-R2, DS2-39 — Rust 1.95.0's char::is_whitespace, cited wherever space_or_end is.
   it.each([
     "markup.slash",
     "markup.dash",
@@ -418,13 +424,13 @@ describe("markup: white space after a marker (R2, DS2-39)", () => {
     "markup.equals",
     "markup.plus",
     "heading.marker",
-  ])("R2: %s cites Rust's is_whitespace, char/methods.rs:893-898", (id) => {
+  ])("DS2-R2: %s cites Rust's is_whitespace, char/methods.rs:893-898", (id) => {
     expect(cites(row(id), CHAR_METHODS, 893, 898)).toBe(true);
     expect(row(id).when).toMatch(/char::is_whitespace/);
   });
 
-  // T4: DS2-19, R11 — `=` keeps "at line start" as the writer's condition.
-  it("R11: markup.equals keeps writerWhen at line start, choice DS2-19", () => {
+  // T4: DS2-19, DS2-R11 — `=` keeps "at line start" as the writer's condition.
+  it("DS2-R11: markup.equals keeps writerWhen at line start, choice DS2-19", () => {
     const r = row("markup.equals");
     expect(r.writerWhen).toBe("at line start");
     expect(r.choice).toBe("DS2-19");
@@ -441,7 +447,7 @@ describe("markup: white space after a marker (R2, DS2-39)", () => {
   });
 });
 
-describe("markup: what a line start is, and what keeps it (R26)", () => {
+describe("markup: what a line start is, and what keeps it (DS2-R26)", () => {
   const LINE_START_ROWS = [
     "markup.slash",
     "markup.dash",
@@ -455,7 +461,7 @@ describe("markup: what a line start is, and what keeps it (R26)", () => {
   // lex takes after skipping trivia (1862-1869); kind.rs:369-378 — a space and
   // a comment are trivia.
   it.each(LINE_START_ROWS)(
-    "R26: %s says that a line start holds until the first expression, and that spaces and comments are trivia",
+    "DS2-R26: %s says that a line start holds until the first expression, and that spaces and comments are trivia",
     (id) => {
       const r = row(id);
       expect(r.when).toMatch(/a line start is where the parser's at_start holds/);
@@ -468,7 +474,7 @@ describe("markup: what a line start is, and what keeps it (R26)", () => {
     },
   );
 
-  it.each(LINE_START_ROWS)("R26: %s cites the lines that say what a line start is", (id) => {
+  it.each(LINE_START_ROWS)("DS2-R26: %s cites the lines that say what a line start is", (id) => {
     const r = row(id);
     expect(cites(r, PARSER, 40, 47)).toBe(true); // markup
     expect(cites(r, PARSER, 50, 61)).toBe(true); // markup_exprs
@@ -481,10 +487,10 @@ describe("markup: what a line start is, and what keeps it (R26)", () => {
     expect(cites(r, LEXER, 1135, 1139)).toBe(true);
   });
 
-  // T4: R26 — the writer now holds the line start as the source does, so no
-  // row's writerWhen changes in words and none names R26.
-  it.each(LINE_START_ROWS)("R26: %s keeps its writerWhen and its choice", (id) => {
-    expect(row(id).choice).not.toMatch(/R26/);
+  // T4: DS2-R26 — the writer now holds the line start as the source does, so no
+  // row's writerWhen changes in words and none names DS2-R26.
+  it.each(LINE_START_ROWS)("DS2-R26: %s keeps its writerWhen and its choice", (id) => {
+    expect(row(id).choice).not.toMatch(/DS2-R26/);
   });
 });
 
@@ -777,7 +783,7 @@ describe("markup: a single space at an edge (DS2-35, DS2-45)", () => {
 
   // T4: DS2-50 — the writer's condition is cases 1 to 3 of DS2-50 with its
   // "nothing between" clause; it differs from the source's, so the row carries
-  // it (R12). DS2-35, DS2-45, DS2-46 and DS2-48 are cases of it.
+  // it (DS2-R12). DS2-35, DS2-45, DS2-46 and DS2-48 are cases of it.
   it("DS2-50: markup.edge-space has writerWhen cases 1 to 3 of DS2-50, choice DS2-35; DS2-45; DS2-46; DS2-48; DS2-50", () => {
     const r = row("markup.edge-space");
     expect(r.writerWhen).toBe(
@@ -943,10 +949,10 @@ describe("markup: two single spaces that meet (DS2-50)", () => {
   });
 });
 
-describe("markup: a newline in a heading (R16)", () => {
-  // T4: R16 — a newline ends a heading in its own markup; inside a content
+describe("markup: a newline in a heading (DS2-R16)", () => {
+  // T4: DS2-R16 — a newline ends a heading in its own markup; inside a content
   // block within the heading it does not (parser.rs:780, AtNewline::Continue).
-  it("R16: markup.newline's effect: a newline ends a heading only in the heading's own markup", () => {
+  it("DS2-R16: markup.newline's effect: a newline ends a heading only in the heading's own markup", () => {
     const r = row("markup.newline");
     expect(r.effect).toMatch(/in the heading's own markup/);
     expect(r.effect).toMatch(/inside a content block within the heading/);
@@ -954,8 +960,8 @@ describe("markup: a newline in a heading (R16)", () => {
     expect(cites(r, PARSER, 780)).toBe(true);
   });
 
-  // T4: R16 — nothing else in the row changes.
-  it("R16: markup.newline keeps its when, writer and chars", () => {
+  // T4: DS2-R16 — nothing else in the row changes.
+  it("DS2-R16: markup.newline keeps its when, writer and chars", () => {
     const r = row("markup.newline");
     expect(r.when).toBe("anywhere (lexer.rs:1137)");
     expect(r.writer).toBe("other-form");
@@ -964,16 +970,16 @@ describe("markup: a newline in a heading (R16)", () => {
   });
 });
 
-describe("heading: function form and a label in the body (DS2-41, R15)", () => {
-  // T4: R12, DS2-41 — function form's when is already the writer's condition, so no writerWhen.
-  it("DS2-41: heading.function-form has no writerWhen (R12)", () => {
+describe("heading: function form and a label in the body (DS2-41, DS2-R15)", () => {
+  // T4: DS2-R12, DS2-41 — function form's when is already the writer's condition, so no writerWhen.
+  it("DS2-41: heading.function-form has no writerWhen (DS2-R12)", () => {
     const r = row("heading.function-form");
     expect(r.writerWhen).toBeUndefined();
     expect(r.choice).toBeUndefined();
   });
 
-  // T4: R15 (1) — a label directly in the heading's own markup ends it; one in a content block does not.
-  it("R15: heading.body-label: a label directly in the heading's own markup, not one inside a content block", () => {
+  // T4: DS2-R15 (1) — a label directly in the heading's own markup ends it; one in a content block does not.
+  it("DS2-R15: heading.body-label: a label directly in the heading's own markup, not one inside a content block", () => {
     const r = row("heading.body-label");
     expect(r.when).toMatch(/directly in the heading's own markup/);
     expect(r.when).toMatch(/inside a content block within the heading/);
@@ -983,7 +989,7 @@ describe("heading: function form and a label in the body (DS2-41, R15)", () => {
   });
 });
 
-describe("positive integer: from 1 to 2^32 − 1 (DS2-11, DS2-40; P-9)", () => {
+describe("positive integer: from 1 to 2^32 − 1 (DS2-11, DS2-40; DS2-P9)", () => {
   // T4: DS2-40 — the writer writes an integer from 1 to 2^32 − 1.
   it("DS2-40: integer.decimal has writerWhen from 1 to 2^32 − 1", () => {
     const r = row("integer.decimal");
@@ -992,8 +998,8 @@ describe("positive integer: from 1 to 2^32 − 1 (DS2-11, DS2-40; P-9)", () => {
     expect(r.choice).toBe("DS2-40");
   });
 
-  // T4: DS2-11, P-9 — zero and negatives are refused by the NonZeroUsize cast.
-  it("P-9: integer.not-positive names the four NonZeroUsize arguments and the cast", () => {
+  // T4: DS2-11, DS2-P9 — zero and negatives are refused by the NonZeroUsize cast.
+  it("DS2-P9: integer.not-positive names the four NonZeroUsize arguments and the cast", () => {
     const r = row("integer.not-positive");
     expect(r.context).toBe("positive-integer");
     expect(r.chars).toEqual([]);
@@ -1010,8 +1016,8 @@ describe("positive integer: from 1 to 2^32 − 1 (DS2-11, DS2-40; P-9)", () => {
     expect(cites(r, INT, 556, 567)).toBe(true); // the cast
   });
 
-  // T4: P-9 — Rust's two conversions: i64 to usize fails for a negative; usize to NonZero for zero.
-  it("P-9: integer.not-positive cites Rust's two conversions", () => {
+  // T4: DS2-P9 — Rust's two conversions: i64 to usize fails for a negative; usize to NonZero for zero.
+  it("DS2-P9: integer.not-positive cites Rust's two conversions", () => {
     const r = row("integer.not-positive");
     expect(cites(r, CONVERT_NUM, 262, 282)).toBe(true); // 64-bit: lower bound only
     expect(cites(r, CONVERT_NUM, 308, 330)).toBe(true); // 16- and 32-bit: both bounds
@@ -1186,13 +1192,13 @@ describe("bare length: what each argument accepts (DS2-13, DS2-14, DS2-15, DS2-1
 });
 
 describe("bare length: the writer's condition on each row (DS2-11, DS2-51)", () => {
-  // T4: DS2-11 (construction.md 5.2) — the length writer writes an ODF length
+  // T4: DS2-11 (typst-emitter-construction.md 5.2) — the length writer writes an ODF length
   // whose unit is pt, mm, cm or in, with or without a leading -; pc and px go
   // through DS2-44 and DS2-47. T1: ODF 1.4's length is
   // -?([0-9]+(\.[0-9]*)?|\.[0-9]+) and one of cm mm in pt pc px
   // (OpenDocument-v1.4-schema.rng:6951-6955). DS2-51 gives each of the six rows
   // the part of that condition it is about, since each row's when is Typst's
-  // and wider (R12).
+  // and wider (DS2-R12).
   it.each([
     ["length.sign", "a leading - or no sign; U+2212 is left out", "DS2-11; DS2-13; DS2-51"],
     // T4: DS2-60 adds the bound of 30 digits before the point, and its ruling to the choice.
@@ -1262,7 +1268,7 @@ describe("bare length: the writer's condition on each row (DS2-11, DS2-51)", () 
     );
   });
 
-  // T4: DS2-11 (construction.md 5.3) — the font-size writer writes String(n)
+  // T4: DS2-11 (typst-emitter-construction.md 5.3) — the font-size writer writes String(n)
   // with an optional leading -, never U+2212, though Typst's sign takes both
   // (lexer.rs:883): the same difference as length.sign's.
   it("DS2-11: font-size.sign has writerWhen a leading - or no sign, choice DS2-11, and keeps its when", () => {
@@ -1418,14 +1424,14 @@ describe("markup: a U+FEFF that opens a file's text (DS2-71)", () => {
   });
 });
 
-describe("the engine's table against the extraction (construction.md 3.3; R12)", () => {
-  // T4: construction.md 3.3, last row — the engine's table and the extraction
-  // agree. R12 — the engine's condition for a row is its writerWhen where it
+describe("the engine's table against the extraction (typst-emitter-construction.md 3.3; DS2-R12)", () => {
+  // T4: typst-emitter-construction.md 3.3, last row — the engine's table and the extraction
+  // agree. DS2-R12 — the engine's condition for a row is its writerWhen where it
   // has one, and its when where it has none.
   // Rows that only the mapping of slice 3 uses and nothing in the engine: none.
   const WAITING_FOR_SLICE_3: string[] = [];
 
-  it("construction.md 3.3: every row the engine's table names exists, with the same context, chars, writer and condition", () => {
+  it("typst-emitter-construction.md 3.3: every row the engine's table names exists, with the same context, chars, writer and condition", () => {
     for (const [id, rule] of Object.entries(ENGINE_RULES)) {
       const r = byId.get(id);
       expect([id, r !== undefined]).toEqual([id, true]);
@@ -1437,7 +1443,7 @@ describe("the engine's table against the extraction (construction.md 3.3; R12)",
     }
   });
 
-  it("construction.md 3.3: every row of the extraction is named by the engine's table, or waits for slice 3", () => {
+  it("typst-emitter-construction.md 3.3: every row of the extraction is named by the engine's table, or waits for slice 3", () => {
     const named = new Set(Object.keys(ENGINE_RULES));
     for (const r of data.rows)
       expect([r.id, named.has(r.id) || WAITING_FOR_SLICE_3.includes(r.id)]).toEqual([r.id, true]);

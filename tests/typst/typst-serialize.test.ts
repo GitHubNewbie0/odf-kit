@@ -6,7 +6,7 @@
  * row or the ruling its test name or comment cites.
  *
  * T4: DS2-1 — the serializer is the only code that turns the tree into text;
- * DS2-3, DS2-11, R18 (3) — every value left out is recorded as
+ * DS2-3, DS2-11, DS2-R18 (3) — every value left out is recorded as
  * { where, field, rule }, rule being the id of the row the value failed.
  */
 import { describe, expect, it } from "@jest/globals";
@@ -95,19 +95,19 @@ const text = (...blocks: Block[]): string => serialize(doc(...blocks)).text;
 
 // ─── Joins ─────────────────────────────────────────────────────────────
 
-describe("joins between blocks (construction.md part 6; R19)", () => {
-  // T3: lexer.rs:143-144 — a blank line is a paragraph break; T4: R19 (4) — no
+describe("joins between blocks (typst-emitter-construction.md part 6; DS2-R19)", () => {
+  // T3: lexer.rs:143-144 — a blank line is a paragraph break; T4: DS2-R19 (4) — no
   // newline at the end of the output.
-  it("R19: two paragraphs are joined by a blank line, and the output ends with no newline", () => {
+  it("DS2-R19: two paragraphs are joined by a blank line, and the output ends with no newline", () => {
     expect(text(p("A"), p("B"))).toBe("A\n\nB");
   });
 
-  // T4: R19 (3) — an empty block is joined like any other.
-  it("R19: an empty paragraph between two paragraphs gives four newlines", () => {
+  // T4: DS2-R19 (3) — an empty block is joined like any other.
+  it("DS2-R19: an empty paragraph between two paragraphs gives four newlines", () => {
     expect(text(p("A"), p(), p("B"))).toBe("A\n\n\n\nB");
   });
 
-  it("R19: an empty document writes nothing", () => {
+  it("DS2-R19: an empty document writes nothing", () => {
     expect(serialize(doc())).toEqual({ text: "", losses: [] });
   });
 
@@ -118,7 +118,7 @@ describe("joins between blocks (construction.md part 6; R19)", () => {
   });
 });
 
-describe("#set page (R9, R15 (2), R19 (4))", () => {
+describe("#set page (DS2-R9, DS2-R15 (2), DS2-R19 (4))", () => {
   const page = {
     width: at("21cm", "width"),
     height: at("29.7cm", "height"),
@@ -128,15 +128,15 @@ describe("#set page (R9, R15 (2), R19 (4))", () => {
     marginRight: at("2.5cm", "marginRight"),
   };
 
-  // T4: R19 (4) — on one line, arguments joined by a comma and a space; R9 — the blank-line join when blocks follow.
-  it("R9: #set page with a size and four margins, then the blank-line join and the blocks", () => {
+  // T4: DS2-R19 (4) — on one line, arguments joined by a comma and a space; DS2-R9 — the blank-line join when blocks follow.
+  it("DS2-R9: #set page with a size and four margins, then the blank-line join and the blocks", () => {
     expect(serialize({ setPage: page, blocks: [p("X")] }).text).toBe(
       "#set page(width: 21cm, height: 29.7cm, margin: (top: 2cm, bottom: 2cm, left: 2.5cm, right: 2.5cm))\n\nX",
     );
   });
 
-  // T4: R9, R15 (2) — one newline when no blocks follow.
-  it("R9: #set page with no blocks after it is followed by one newline", () => {
+  // T4: DS2-R9, DS2-R15 (2) — one newline when no blocks follow.
+  it("DS2-R9: #set page with no blocks after it is followed by one newline", () => {
     expect(serialize({ setPage: { width: at("21cm", "width") }, blocks: [] }).text).toBe(
       "#set page(width: 21cm)\n",
     );
@@ -162,7 +162,7 @@ describe("#set page (R9, R15 (2), R19 (4))", () => {
 
 describe("a length or a font size over the bound (DS2-60; length.number, font-size.number)", () => {
   // T4: DS2-60 — more than 30 digits before the point, or a size of 10^30 or
-  // more, is left out and recorded (DS2-11); R18 (3) — the loss names the row.
+  // more, is left out and recorded (DS2-11); DS2-R18 (3) — the loss names the row.
   const OVER = "1" + "0".repeat(30) + "in";
 
   it("DS2-60: a page width and a margin over the bound are left out and recorded; the rest is written", () => {
@@ -182,7 +182,7 @@ describe("a length or a font size over the bound (DS2-60; length.number, font-si
     ]);
   });
 
-  it("DS2-60, R22 (3): a column width over the bound is left out and recorded; its column gets 1fr", () => {
+  it("DS2-60, DS2-R22 (3): a column width over the bound is left out and recorded; its column gets 1fr", () => {
     const r = serialize(
       doc({
         kind: "table",
@@ -210,8 +210,8 @@ describe("a length or a font size over the bound (DS2-60; length.number, font-si
 
 // ─── The loss list ─────────────────────────────────────────────────────
 
-describe("the loss list (DS2-3, DS2-11, R18 (3))", () => {
-  it("R18: each value left out is recorded once, with where and field from the tree and the row it failed, in document order", () => {
+describe("the loss list (DS2-3, DS2-11, DS2-R18 (3))", () => {
+  it("DS2-R18: each value left out is recorded once, with where and field from the tree and the row it failed, in document order", () => {
     const r = serialize({
       blocks: [
         { kind: "heading", depth: { value: 0, where: "h1", field: "level" }, inlines: [t("A")] },
@@ -235,7 +235,7 @@ describe("the loss list (DS2-3, DS2-11, R18 (3))", () => {
 
 // ─── Line start and after an embedded expression ───────────────────────
 
-describe("line start (construction.md 5.8; markup.list-item-end)", () => {
+describe("line start (typst-emitter-construction.md 5.8; markup.list-item-end)", () => {
   // T3: markup.dash — at line start, - followed by a space is a list marker.
   it("markup.dash: a paragraph's first - before a space is escaped", () => {
     expect(text(p("- x"))).toBe("\\- x");
@@ -260,7 +260,7 @@ describe("line start (construction.md 5.8; markup.list-item-end)", () => {
     expect(text(list("- x"))).toBe("- \\- x");
   });
 
-  // T3: kind.rs:369-378 — a comment is trivia and keeps the line start (construction.md 5.8).
+  // T3: kind.rs:369-378 — a comment is trivia and keeps the line start (typst-emitter-construction.md 5.8).
   it("markup.dash: a block comment at a paragraph's start keeps the line start", () => {
     expect(text(p(image("x"), "- y"))).toBe("/* [image: x] */\\- y");
   });
@@ -270,14 +270,14 @@ describe("line start (construction.md 5.8; markup.list-item-end)", () => {
     expect(text(p(label("l"), "- y"))).toBe("<l>- y");
   });
 
-  // T4: R11 — = at line start is escaped whatever follows.
-  it("R11: = at a paragraph's start is escaped whatever follows", () => {
+  // T4: DS2-R11 — = at line start is escaped whatever follows.
+  it("DS2-R11: = at a paragraph's start is escaped whatever follows", () => {
     expect(text(p("=x"))).toBe("\\=x");
   });
 });
 
-describe("a line start after a plain space (R26; markup.dash, markup.plus, markup.equals, markup.slash, markup.dot)", () => {
-  // T4: R26 — the line start of a call's [ (parser.rs:782) is kept over a
+describe("a line start after a plain space (DS2-R26; markup.dash, markup.plus, markup.equals, markup.slash, markup.dot)", () => {
+  // T4: DS2-R26 — the line start of a call's [ (parser.rs:782) is kept over a
   // plain space, which is trivia, so the marker after it is escaped as its row
   // says. DS2-50: in mid-paragraph the space is plain, since its neighbours
   // past the call's bracket are text.
@@ -290,37 +290,37 @@ describe("a line start after a plain space (R26; markup.dash, markup.plus, marku
     [" / a: b", " \\/ a: b"], // markup.slash, a term item's form
   ];
 
-  it.each(MARKERS)("R26: #strong[ with the body %j is written %j inside it", (v, w) => {
+  it.each(MARKERS)("DS2-R26: #strong[ with the body %j is written %j inside it", (v, w) => {
     expect(text(p("a", strong(v), "c"))).toBe(`a#strong[${w}]c`);
   });
 
-  it.each(MARKERS)("R26: #emph[ with the body %j is written %j inside it", (v, w) => {
+  it.each(MARKERS)("DS2-R26: #emph[ with the body %j is written %j inside it", (v, w) => {
     expect(text(p("a", emph(v), "c"))).toBe(`a#emph[${w}]c`);
   });
 
-  it.each(MARKERS)("R26: #link(…)[ with the body %j is written %j inside it", (v, w) => {
+  it.each(MARKERS)("DS2-R26: #link(…)[ with the body %j is written %j inside it", (v, w) => {
     expect(text(p("a", link("u", v), "c"))).toBe(`a#link("u")[${w}]c`);
   });
 
-  it.each(MARKERS)("R26: a call nested in a call, the body %j written %j", (v, w) => {
+  it.each(MARKERS)("DS2-R26: a call nested in a call, the body %j written %j", (v, w) => {
     expect(text(p("a", strong(emph(v)), "c"))).toBe(`a#strong[#emph[${w}]]c`);
   });
 
-  it("R26: inside a heading, a call's body that starts with a space and - is escaped", () => {
+  it("DS2-R26: inside a heading, a call's body that starts with a space and - is escaped", () => {
     expect(text(h(1, "a", emph(" - b")))).toBe("= a#emph[ \\- b]");
   });
 
   // T3: kind.rs:369-378 — a comment is trivia too, on either side of the space.
-  it("R26: a comment between the [ and the space keeps the line start", () => {
+  it("DS2-R26: a comment between the [ and the space keeps the line start", () => {
     expect(text(p("a", strong(image("i"), " - b")))).toBe("a#strong[/* [image: i] */ \\- b]");
   });
 
-  it("R26: a comment between the space and the marker keeps the line start", () => {
+  it("DS2-R26: a comment between the space and the marker keeps the line start", () => {
     expect(text(p("a", strong(" ", image("i"), "- b")))).toBe("a#strong[ /* [image: i] */\\- b]");
   });
 
-  // T4: R26 — what does not change.
-  it("R26: a marker after a space in the middle of plain text is written as it is", () => {
+  // T4: DS2-R26 — what does not change.
+  it("DS2-R26: a marker after a space in the middle of plain text is written as it is", () => {
     expect(text(p("a - b"))).toBe("a - b");
   });
 
@@ -332,13 +332,13 @@ describe("a line start after a plain space (R26; markup.dash, markup.plus, marku
     ["a list item", list(" - b"), '- #" "- b'],
     ["a footnote", p("x", fn(p(" - b"))), 'x#footnote[#" "- b]'],
   ])(
-    "R26, DS2-50: a space at the start of %s is still a string, and the - after it is text",
+    "DS2-R26, DS2-50: a space at the start of %s is still a string, and the - after it is text",
     (_, b, w) => {
       expect(text(b)).toBe(w);
     },
   );
 
-  it("R26, DS2-50: a space at the start of a table cell is still a string, and the - after it is text", () => {
+  it("DS2-R26, DS2-50: a space at the start of a table cell is still a string, and the - after it is text", () => {
     const b: Block = { kind: "table", columns: at(1, "columns"), rows: [[cell(p(" - b"))]] };
     expect(text(b)).toBe('#table(\n  columns: 1,\n  [#" "- b]\n)');
   });
@@ -374,7 +374,7 @@ describe("a line start's digits and . across a node that writes nothing (DS2-68;
       p(red("text-style", "1"), ". x"),
       "string.rgb-hex",
     ],
-    // T4: R33 (1) — an empty text inside a wrapper that is left out writes nothing.
+    // T4: DS2-R33 (1) — an empty text inside a wrapper that is left out writes nothing.
     [
       "an empty text in a link whose target is left out",
       p("1", link("", ""), ". x"),
@@ -406,8 +406,8 @@ describe("a line start's digits and . across a node that writes nothing (DS2-68;
     expect(text(p("1", ". x"))).toBe("1\\. x");
   });
 
-  // T4: R26 — plain spaces before the digits keep the line start.
-  it("DS2-68, R26: a call's [, a plain space, 1, a node that writes nothing, . x", () => {
+  // T4: DS2-R26 — plain spaces before the digits keep the line start.
+  it("DS2-68, DS2-R26: a call's [, a plain space, 1, a node that writes nothing, . x", () => {
     expect(text(p("a", strong(" 1", nothing, ". x"), "c"))).toBe("a#strong[ 1\\. x]c");
   });
 
@@ -448,7 +448,7 @@ describe("a line start's digits and . across a node that writes nothing (DS2-68;
     expect(text(p("1", image("i"), ". x"))).toBe("1/* [image: i] */. x");
   });
 
-  it("DS2-68, R26: a comment at the line start, then 1, a node that writes nothing, . x", () => {
+  it("DS2-68, DS2-R26: a comment at the line start, then 1, a node that writes nothing, . x", () => {
     expect(text(p(image("i"), "1", nothing, ". x"))).toBe("/* [image: i] */1\\. x");
   });
 });
@@ -497,17 +497,17 @@ describe("a U+FEFF that opens the output (DS2-71; markup.file-start)", () => {
 });
 
 describe("after an embedded expression (DS2-20, markup.after-expression)", () => {
-  // T4: DS2-20 — construction.md 9.1's example with strong in place of underline.
+  // T4: DS2-20 — typst-emitter-construction.md 9.1's example with strong in place of underline.
   it("DS2-20: a . right after a call's ] is escaped", () => {
     expect(text(p(strong("u"), ".at(1)"))).toBe("#strong[u]\\.at(1)");
   });
 
-  // T4: R6 — \( and \; get cases of their own.
-  it("R6: a ( right after a call's ] is escaped", () => {
+  // T4: DS2-R6 — \( and \; get cases of their own.
+  it("DS2-R6: a ( right after a call's ] is escaped", () => {
     expect(text(p(strong("u"), "(x)"))).toBe("#strong[u]\\(x)");
   });
 
-  it("R6: a ; right after a call's ] is escaped", () => {
+  it("DS2-R6: a ; right after a call's ] is escaped", () => {
     expect(text(p(strong("u"), ";x"))).toBe("#strong[u]\\;x");
   });
 
@@ -530,7 +530,7 @@ describe("after an embedded expression (DS2-20, markup.after-expression)", () =>
 
 // ─── Inline nodes ──────────────────────────────────────────────────────
 
-describe("inline calls and their arguments (construction.md part 4; DS2-7; DS2-11)", () => {
+describe("inline calls and their arguments (typst-emitter-construction.md part 4; DS2-7; DS2-11)", () => {
   it("DS2-7: strong and emph in function form; underline, strike, super, sub", () => {
     expect(
       text(
@@ -595,13 +595,13 @@ describe("inline calls and their arguments (construction.md part 4; DS2-7; DS2-1
     expect(text(p(span))).toBe('#highlight(fill: rgb("#ffff00"))[x]');
   });
 
-  // T4: construction.md line 8.5 — a line break is \ followed by a space (lexer.rs:542-543).
-  it("construction.md 8.5: a line break is written \\ and a space", () => {
+  // T4: typst-emitter-construction.md line 8.5 — a line break is \ followed by a space (lexer.rs:542-543).
+  it("typst-emitter-construction.md 8.5: a line break is written \\ and a space", () => {
     expect(text(p("a", br, "b"))).toBe("a\\ b");
   });
 
-  // T4: construction.md lines 8.1, 8.2.
-  it("construction.md 8.1, 8.2: the two page counters", () => {
+  // T4: typst-emitter-construction.md lines 8.1, 8.2.
+  it("typst-emitter-construction.md 8.1, 8.2: the two page counters", () => {
     expect(
       text(
         p({ kind: "page-counter", form: "current" }, "/", { kind: "page-counter", form: "final" }),
@@ -609,7 +609,7 @@ describe("inline calls and their arguments (construction.md part 4; DS2-7; DS2-1
     ).toBe("#context counter(page).display()/#context counter(page).final().first()");
   });
 
-  it("construction.md part 4: a footnote holds blocks, joined as blocks are", () => {
+  it("typst-emitter-construction.md part 4: a footnote holds blocks, joined as blocks are", () => {
     expect(text(p("a", fn(p("x"), p("y")), "b"))).toBe("a#footnote[x\n\ny]b");
   });
 });
@@ -664,24 +664,24 @@ describe("the image placeholder (DS2-8; block-comment.delimiters)", () => {
   });
 });
 
-describe("alignment (construction.md line 8.3, 8.13; identifier.alignment, identifier.other)", () => {
+describe("alignment (typst-emitter-construction.md line 8.3, 8.13; identifier.alignment, identifier.other)", () => {
   it("identifier.alignment: #align with one of the five words", () => {
     expect(text(aligned("center", "x"))).toBe("#align(center)[x]");
   });
 
-  it("construction.md 8.3: a justified paragraph is #par(justify: true)", () => {
+  it("typst-emitter-construction.md 8.3: a justified paragraph is #par(justify: true)", () => {
     expect(text(justified("x"))).toBe("#par(justify: true)[x]");
   });
 
-  it("construction.md 8.13: a word outside the five is left out (identifier.other) and the paragraph has no wrapper", () => {
+  it("typst-emitter-construction.md 8.13: a word outside the five is left out (identifier.other) and the paragraph has no wrapper", () => {
     const r = serialize(doc(aligned("justify", "x")));
     expect(r.text).toBe("x");
     expect(r.losses).toEqual([{ where: W, field: "textAlign", rule: "identifier.other" }]);
   });
 });
 
-describe("tracked changes (construction.md part 4)", () => {
-  it("construction.md part 4: insertion and deletion wrap their blocks", () => {
+describe("tracked changes (typst-emitter-construction.md part 4)", () => {
+  it("typst-emitter-construction.md part 4: insertion and deletion wrap their blocks", () => {
     expect(text(change("underline", p("A"), p("B")), change("strike", p("C")))).toBe(
       "#underline[A\n\nB]\n\n#strike[C]",
     );
@@ -690,7 +690,7 @@ describe("tracked changes (construction.md part 4)", () => {
 
 // ─── Headings ──────────────────────────────────────────────────────────
 
-describe("headings (DS2-22, DS2-41, DS2-52, R15 (1))", () => {
+describe("headings (DS2-22, DS2-41, DS2-52, DS2-R15 (1))", () => {
   it("DS2-41: depth 1 and depth 6 in marker form", () => {
     expect(text(h(1, "A"), h(6, "B"))).toBe("= A\n\n====== B");
   });
@@ -707,7 +707,7 @@ describe("headings (DS2-22, DS2-41, DS2-52, R15 (1))", () => {
     expect(text(h(1, "A", label("Bookmark 1"), " b"))).toBe('= A#label("Bookmark 1") b');
   });
 
-  it("R15 (1): a <name> label inside a footnote inside the heading does not count", () => {
+  it("DS2-R15 (1): a <name> label inside a footnote inside the heading does not count", () => {
     expect(text(h(1, "A", fn(p("B", label("x")))))).toBe("= A#footnote[B<x>]");
   });
 
@@ -726,7 +726,7 @@ describe("headings (DS2-22, DS2-41, DS2-52, R15 (1))", () => {
 
 // ─── Sections and line comments ────────────────────────────────────────
 
-describe("sections (DS2-8, DS2-49, R3, R15 (2), R19 (2))", () => {
+describe("sections (DS2-8, DS2-49, DS2-R3, DS2-R15 (2), DS2-R19 (2))", () => {
   it("DS2-49: a section with one paragraph: the comment, one newline, the paragraph", () => {
     expect(text(section("S", p("A")))).toBe("// Section: S\nA");
   });
@@ -739,15 +739,15 @@ describe("sections (DS2-8, DS2-49, R3, R15 (2), R19 (2))", () => {
     expect(text(p("Z"), section("S", p("A")))).toBe("Z\n\n// Section: S\nA");
   });
 
-  it("R19 (2): a section with no blocks, then a block: the comment, three newlines, the block", () => {
+  it("DS2-R19 (2): a section with no blocks, then a block: the comment, three newlines, the block", () => {
     expect(text(section("S"), p("Z"))).toBe("// Section: S\n\n\nZ");
   });
 
-  it("R3, R15 (2): a line comment that is the last thing written has no newline after it", () => {
+  it("DS2-R3, DS2-R15 (2): a line comment that is the last thing written has no newline after it", () => {
     expect(text(p("Z"), section("S"))).toBe("Z\n\n// Section: S");
   });
 
-  it("R3: a line comment that is the last thing inside a bracket is followed by a newline before the ]", () => {
+  it("DS2-R3: a line comment that is the last thing inside a bracket is followed by a newline before the ]", () => {
     expect(text(p("a", fn(section("S")), "b"))).toBe("a#footnote[// Section: S\n]b");
   });
 
@@ -762,25 +762,25 @@ describe("sections (DS2-8, DS2-49, R3, R15 (2), R19 (2))", () => {
   });
 });
 
-// ─── Newlines inside inline containers (R8, R13, R14) ─────────────────
+// ─── Newlines inside inline containers (DS2-R8, DS2-R13, DS2-R14) ─────────────────
 
-describe("newlines inside a heading (R8, R13, R14)", () => {
-  it("R13: a block comment whose value holds a newline is written as it is, inside a heading", () => {
+describe("newlines inside a heading (DS2-R8, DS2-R13, DS2-R14)", () => {
+  it("DS2-R13: a block comment whose value holds a newline is written as it is, inside a heading", () => {
     expect(text(h(1, "a", image("x\ny"), "b"))).toBe("= a/* [image: x\ny] */b");
   });
 
-  it("R13: a link target holding a newline is written as it is, inside a heading", () => {
+  it("DS2-R13: a link target holding a newline is written as it is, inside a heading", () => {
     expect(text(h(1, "a", link("x\ny", "c")))).toBe('= a#link("x\ny")[c]');
   });
 
-  it("R14: a footnote holding a list inside a heading: the footnote's blocks are written as anywhere", () => {
+  it("DS2-R14: a footnote holding a list inside a heading: the footnote's blocks are written as anywhere", () => {
     expect(text(h(1, "a", fn(list("x", "y"))))).toBe("= a#footnote[\n- x\n- y]");
   });
 });
 
 // ─── Tables ────────────────────────────────────────────────────────────
 
-describe("tables (construction.md lines 8.8 to 8.10; R19 (4))", () => {
+describe("tables (typst-emitter-construction.md lines 8.8 to 8.10; DS2-R19 (4))", () => {
   const table = (columns: number, rows: TableCell[][], widths?: (string | undefined)[]): Block => ({
     kind: "table",
     columns: at(columns, "columns"),
@@ -790,7 +790,7 @@ describe("tables (construction.md lines 8.8 to 8.10; R19 (4))", () => {
     rows,
   });
 
-  it("R19 (4): the table call on several lines, cells joined by a comma and a space", () => {
+  it("DS2-R19 (4): the table call on several lines, cells joined by a comma and a space", () => {
     expect(
       text(
         table(2, [
@@ -816,7 +816,7 @@ describe("tables (construction.md lines 8.8 to 8.10; R19 (4))", () => {
     ]);
   });
 
-  it("construction.md 8.8: a merged cell is table.cell(colspan: …, rowspan: …)", () => {
+  it("typst-emitter-construction.md 8.8: a merged cell is table.cell(colspan: …, rowspan: …)", () => {
     const merged: TableCell = {
       colspan: at(2, "colSpan"),
       rowspan: at(3, "rowSpan"),
@@ -904,7 +904,7 @@ describe("tables (construction.md lines 8.8 to 8.10; R19 (4))", () => {
     expect(r.losses).toEqual([{ where: W, field: "columns", rule: "integer.not-positive" }]);
   });
 
-  // T3: table.span-over-cell. T4: DS2-57, construction.md line 8.8 — cut to the
+  // T3: table.span-over-cell. T4: DS2-57, typst-emitter-construction.md line 8.8 — cut to the
   // free run, and a span of 1 is not written.
   it("DS2-57: a column span across a held column is cut to the free run and recorded (table.span-over-cell)", () => {
     const r = serialize(
@@ -978,7 +978,7 @@ describe("tables (construction.md lines 8.8 to 8.10; R19 (4))", () => {
     expect(r.losses).toEqual([]);
   });
 
-  it("DS2-57: a row span in the last row cut to 1 is not written (construction.md line 8.8)", () => {
+  it("DS2-57: a row span in the last row cut to 1 is not written (typst-emitter-construction.md line 8.8)", () => {
     const r = serialize(doc(table(1, [[c("A")], [c("B", { rowspan: 2 })]])));
     expect(r.text).toBe("#table(\n  columns: 1,\n  [A], [B]\n)");
     expect(r.losses).toEqual([{ where: W, field: "rowSpan", rule: "table.rowspan-rows" }]);
@@ -1011,7 +1011,7 @@ describe("tables (construction.md lines 8.8 to 8.10; R19 (4))", () => {
     ]);
   });
 
-  // T4: DS2-11, R25 (1) — a span that is not plain digits is not written, as before.
+  // T4: DS2-11, DS2-R25 (1) — a span that is not plain digits is not written, as before.
   it("DS2-11: a column span that is not plain digits is left out as before (integer.decimal)", () => {
     const cell1: TableCell = { colspan: at(2.5, "colSpan"), blocks: [p("A")] };
     const r = serialize(doc(table(2, [[cell1, c("B")]])));
@@ -1028,7 +1028,7 @@ describe("tables (construction.md lines 8.8 to 8.10; R19 (4))", () => {
 
 // ─── Lists ─────────────────────────────────────────────────────────────
 
-describe("lists in marker form (construction.md part 4)", () => {
+describe("lists in marker form (typst-emitter-construction.md part 4)", () => {
   it("markup.list-item-end: nested lists are indented two spaces per level", () => {
     expect(text(list(item("a", list(item("b", list("c")))), "d"))).toBe("- a\n  - b\n    - c\n- d");
   });
@@ -1038,7 +1038,7 @@ describe("lists in marker form (construction.md part 4)", () => {
   });
 });
 
-describe("a list after a list of the same kind (DS2-34, R19 (1), R19 (3))", () => {
+describe("a list after a list of the same kind (DS2-34, DS2-R19 (1), DS2-R19 (3))", () => {
   it("DS2-34: two lists with nothing between: the second in function form", () => {
     expect(text(list("a"), list("b"))).toBe("- a\n\n#list([b])");
   });
@@ -1063,11 +1063,11 @@ describe("a list after a list of the same kind (DS2-34, R19 (1), R19 (3))", () =
     expect(text(list("a"), p("P"), list("b"))).toBe("- a\n\nP\n\n- b");
   });
 
-  it("R19 (3): an empty paragraph writes only white space, so the second is in function form", () => {
+  it("DS2-R19 (3): an empty paragraph writes only white space, so the second is in function form", () => {
     expect(text(list("a"), p(), list("b"))).toBe("- a\n\n\n\n#list([b])");
   });
 
-  it("R19 (1): three lists in a row: the second and the third in function form", () => {
+  it("DS2-R19 (1): three lists in a row: the second and the third in function form", () => {
     expect(text(list("a"), list("b"), list("c"))).toBe("- a\n\n#list([b])\n\n#list([c])");
   });
 
@@ -1080,7 +1080,7 @@ describe("a list after a list of the same kind (DS2-34, R19 (1), R19 (3))", () =
   });
 });
 
-describe("a list first inside a bracket (DS2-42, R14)", () => {
+describe("a list first inside a bracket (DS2-42, DS2-R14)", () => {
   const nested = (): Block => list(item("x", list("y")));
 
   it("DS2-42: a list first in a footnote, with a nested level: a newline right after the [", () => {
@@ -1100,11 +1100,11 @@ describe("a list first inside a bracket (DS2-42, R14)", () => {
     expect(text(p("a", fn(p("f"), list("x"))))).toBe("a#footnote[f\n\n- x]");
   });
 
-  it("R14: a footnote whose first block is a list, inside a heading", () => {
+  it("DS2-R14: a footnote whose first block is a list, inside a heading", () => {
     expect(text(h(1, "a", fn(list("x")), "b"))).toBe("= a#footnote[\n- x]b");
   });
 
-  it("R14: a footnote whose first block is a list, inside a list item; the next item is a sibling", () => {
+  it("DS2-R14: a footnote whose first block is a list, inside a list item; the next item is a sibling", () => {
     expect(text(list(item(["a", fn(list("x"))]), "b"))).toBe("- a#footnote[\n- x]\n- b");
   });
 });
@@ -1226,7 +1226,7 @@ describe("an empty list writes nothing (DS2-54)", () => {
     expect(text(enumList())).toBe("");
   });
 
-  it("DS2-54: an empty list right after a list of the same kind writes nothing; R19 (3): the join stays", () => {
+  it("DS2-54: an empty list right after a list of the same kind writes nothing; DS2-R19 (3): the join stays", () => {
     expect(text(list("a"), list())).toBe("- a\n\n");
     expect(text(enumList("a"), enumList())).toBe("+ a\n\n");
   });

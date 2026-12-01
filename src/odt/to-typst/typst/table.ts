@@ -5,14 +5,14 @@
  *
  * T3: each row records Typst's implementation at v0.15.1 (canon FA-1).
  * T4: DS2-1, DS2-2 — what is significant in each context is data, and the
- * extraction comes before the engine; R12 — the engine's condition for a row
+ * extraction comes before the engine; DS2-R12 — the engine's condition for a row
  * is its writerWhen where it has one, and its when where it has none;
- * construction.md 3.3 — tests/typst/typst-extraction.test.ts holds this table
+ * typst-emitter-construction.md 3.3 — tests/typst/typst-extraction.test.ts holds this table
  * to the extraction, field for field, and requires every row to be named.
- * R18 (3) — a loss names the row the value failed, by the id used here.
+ * DS2-R18 (3) — a loss names the row the value failed, by the id used here.
  */
 
-/** The four writer actions of a row (construction.md 3.1). */
+/** The four writer actions of a row (typst-emitter-construction.md 3.1). */
 export type WriterAction = "as-is" | "escape" | "other-form" | "leave-out";
 
 export interface EngineRule {
@@ -442,12 +442,12 @@ export const ENGINE_RULES = {
   },
 } as const satisfies Record<string, EngineRule>;
 
-/** The id of a row the engine applies; a loss names one (R18 (3)). */
+/** The id of a row the engine applies; a loss names one (DS2-R18 (3)). */
 export type RuleId = keyof typeof ENGINE_RULES;
 
 // ─── The sets the writers read ─────────────────────────────────────────
 
-/** Markup characters escaped wherever they stand (their rows' condition is "always"; R1 for * _ < @). */
+/** Markup characters escaped wherever they stand (their rows' condition is "always"; DS2-R1 for * _ < @). */
 export const ALWAYS_ESCAPED: ReadonlySet<string> = new Set([
   ...ENGINE_RULES["markup.backslash"].chars,
   ...ENGINE_RULES["markup.hash"].chars,

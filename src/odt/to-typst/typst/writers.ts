@@ -1,13 +1,13 @@
 /**
  * The ten writers of the Typst write engine, one per grammar context
- * (construction.md part 5).
+ * (typst-emitter-construction.md part 5).
  *
  * T4: DS2-1 — each writer returns { ok: true } having written the value, or
  * { ok: false, rule } having written nothing, rule being the id of the row the
- * value failed (R18 (3)). DS2-5 — each converts its input to text once, then
+ * value failed (DS2-R18 (3)). DS2-5 — each converts its input to text once, then
  * checks that text and writes that text. DS2-11 — a value a context cannot
  * carry is left out, never repaired. The condition each writer applies for a
- * row is that row's writerWhen where it has one, else its when (R12); the rows
+ * row is that row's writerWhen where it has one, else its when (DS2-R12); the rows
  * are named in table.ts.
  */
 import { canonicalForm, parseOdfValue } from "../../../core/index.js";
@@ -72,7 +72,7 @@ const isAbove7F = (c: string | undefined): boolean => c !== undefined && c.codeP
 
 // ─── 5.1 String literal in code ────────────────────────────────────────
 
-/** The function a string is handed to, when that function checks it (construction.md 5.1). */
+/** The function a string is handed to, when that function checks it (typst-emitter-construction.md 5.1). */
 export type StringReceiver = "rgb" | "link";
 
 /** T3: string.end-and-escape — " ends a string and \ escapes; nothing else needs escaping. */
@@ -93,7 +93,7 @@ const utf8Length = (text: string): number => new TextEncoder().encode(text).leng
 
 /**
  * A Typst string, `"…"`, with each " and \ escaped (string.end-and-escape,
- * string.escape-sequences). Nothing else is changed, a newline included (R13).
+ * string.escape-sequences). Nothing else is changed, a newline included (DS2-R13).
  * Handed to rgb or link, a value that function refuses is left out.
  */
 export function writeString(value: unknown, out: Out, receiver?: StringReceiver): WriteResult {
@@ -206,7 +206,7 @@ export function writeLength(value: unknown, out: Out): WriteResult {
 const FONT_SIZE_SIGNS: ReadonlySet<string> = new Set(ENGINE_RULES["font-size.sign"].chars);
 
 /**
- * T4: DS2-11 (construction.md 5.3) — String(n) of a finite number, a leading -
+ * T4: DS2-11 (typst-emitter-construction.md 5.3) — String(n) of a finite number, a leading -
  * allowed (DS2-13): its integer digits, its fraction digits and its exponent.
  */
 const FONT_SIZE = /^-?([0-9]+)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$/;
@@ -244,7 +244,7 @@ export function writeFontSize(value: unknown, out: Out): WriteResult {
 
 /**
  * A column count, a span or a heading depth: ASCII digits from 1 to 2^32 − 1,
- * written as handed (DS2-40; R19 (5): leading zeros are kept). A text left out
+ * written as handed (DS2-40; DS2-R19 (5): leading zeros are kept). A text left out
  * names integer.not-positive for zero and negatives, integer.too-large above
  * 2^32 − 1 up to 2^63 − 1, integer.overflow above that, and integer.decimal
  * for anything that is not ASCII digits.
@@ -300,13 +300,13 @@ export function writeLineComment(value: unknown, out: Out): WriteResult {
 
 // ─── 5.8 Markup text ───────────────────────────────────────────────────
 
-/** What the serializer knows around a stretch of markup text (construction.md 5.8; R7). */
+/** What the serializer knows around a stretch of markup text (typst-emitter-construction.md 5.8; DS2-R7). */
 export interface MarkupContext {
   /** What was written just before, "" at the start of the output; its last character is read. */
   readonly prev: string;
   /** The first two characters the serializer writes next, "" at the end of the output. */
   readonly next: string;
-  /** Whether the text, or its lead when it has one, starts at a line start (construction.md 5.8). */
+  /** Whether the text, or its lead when it has one, starts at a line start (typst-emitter-construction.md 5.8). */
   readonly lineStart: boolean;
   /**
    * At a line start, the plain spaces and ASCII digits written just before
@@ -327,8 +327,8 @@ const isWideSpace = (c: string): boolean => {
 
 /**
  * Markup text, each character escaped with \ only where its row says it is
- * significant (DS2-19), with R1, R2, R11, DS2-20, DS2-38 and DS2-39 as the
- * rows' writerWhen state them, a line start as their when states it (R26), and
+ * significant (DS2-19), with DS2-R1, DS2-R2, DS2-R11, DS2-20, DS2-38 and DS2-39 as the
+ * rows' writerWhen state them, a line start as their when states it (DS2-R26), and
  * the line read as written, its lead first (DS2-68). An escape reads back as the character itself
  * (markup.backslash), so every text is carried. The text has no newline
  * character or tab: the serializer rewrites those first (DS2-16, DS2-17,
@@ -343,7 +343,7 @@ export function writeMarkup(value: string, ctx: MarkupContext, out: Out): WriteR
   const lead = Array.from(ctx.lead ?? "");
   const offset = lead.length;
   const line = lead.concat(chars);
-  // T4: R26 — a line start is kept over the plain spaces that open the line:
+  // T4: DS2-R26 — a line start is kept over the plain spaces that open the line:
   // a space is trivia, which does not end it (the line-start rows' when). The
   // writer writes U+0020 as it is, so each one before a character is plain.
   let leadingSpaces = 0;
@@ -393,7 +393,7 @@ export function writeMarkup(value: string, ctx: MarkupContext, out: Out): WriteR
               BigInt(line.slice(leadingSpaces, j).join("")) <= MAX_U64 &&
               spaceOrEnd);
           break;
-        case "=": // markup.equals; R11
+        case "=": // markup.equals; DS2-R11
           escape = atLineStart;
           break;
         case "+": // markup.plus
@@ -425,7 +425,7 @@ export function writeHeadingMarker(depth: unknown, out: Out): WriteResult {
 
 // ─── 5.10 Identifier from a closed list ────────────────────────────────
 
-/** One of the five alignment words, written as it is; any other word is left out (construction.md line 8.13). */
+/** One of the five alignment words, written as it is; any other word is left out (typst-emitter-construction.md line 8.13). */
 export function writeIdentifier(value: unknown, out: Out): WriteResult {
   const text = asText(value);
   if (!ALIGNMENT_WORDS.has(text)) return refuse("identifier.other");

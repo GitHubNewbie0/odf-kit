@@ -6,11 +6,11 @@
  * enters the tree only in a typed slot, and from there the output only
  * through the writer for that slot's context. Fixed syntax (call names,
  * markers, the alignment words' slot aside) is a closed set of constants in
- * the serializer, so no document value can become one (construction.md part
- * 4). R18 (2): the tree has a paragraph node.
+ * the serializer, so no document value can become one (typst-emitter-construction.md part
+ * 4). DS2-R18 (2): the tree has a paragraph node.
  */
 
-/** Where a value came from, as the mapping names it (T4: R18 (3)). */
+/** Where a value came from, as the mapping names it (T4: DS2-R18 (3)). */
 export interface Site {
   readonly where: string;
   readonly field: string;
@@ -27,7 +27,7 @@ export interface Slot<T> extends Site {
 // ─── The document ──────────────────────────────────────────────────────
 
 export interface TypstDocument {
-  /** Page geometry, written as `#set page(…)` (construction.md part 4). */
+  /** Page geometry, written as `#set page(…)` (typst-emitter-construction.md part 4). */
   readonly setPage?: SetPage;
   readonly blocks: readonly Block[];
 }
@@ -48,7 +48,7 @@ export type Block = Paragraph | Heading | List | Table | Section | Change;
 
 export interface Paragraph {
   readonly kind: "paragraph";
-  /** `#align(…)[…]` or `#par(justify: true)[…]` around the paragraph (construction.md lines 8.3, 8.13). */
+  /** `#align(…)[…]` or `#par(justify: true)[…]` around the paragraph (typst-emitter-construction.md lines 8.3, 8.13). */
   readonly wrap?: Align | Justify;
   readonly inlines: readonly Inline[];
 }
@@ -83,7 +83,7 @@ export interface ListItem {
   readonly children?: List;
 }
 
-/** `#table(…)` (construction.md lines 8.8 to 8.10; DS2-56, DS2-57, DS2-61). */
+/** `#table(…)` (typst-emitter-construction.md lines 8.8 to 8.10; DS2-56, DS2-57, DS2-61). */
 export interface Table {
   readonly kind: "table";
   /** The column count, through the positive-integer writer. */
@@ -143,7 +143,7 @@ export interface Text extends Slot<string> {
   readonly kind: "text";
 }
 
-/** `\ ` (construction.md lines 8.5, 8.6). */
+/** `\ ` (typst-emitter-construction.md lines 8.5, 8.6). */
 export interface Linebreak {
   readonly kind: "linebreak";
 }
@@ -204,7 +204,7 @@ export interface ImagePlaceholder {
   readonly height?: Slot<string>;
 }
 
-/** The page number or the page count (construction.md lines 8.1, 8.2). */
+/** The page number or the page count (typst-emitter-construction.md lines 8.1, 8.2). */
 export interface PageCounter {
   readonly kind: "page-counter";
   readonly form: "current" | "final";

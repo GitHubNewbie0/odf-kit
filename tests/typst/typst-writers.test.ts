@@ -4,7 +4,7 @@
  * T3: Typst's implementation at v0.15.1, as the rows of spec/typst-syntax.json
  * record it (canon FA-1). Each expected value is derived by hand from the row
  * named in the test, and, where the writer's condition differs from the row's
- * `when`, from the row's `writerWhen` and the ruling its `choice` names (R12).
+ * `when`, from the row's `writerWhen` and the ruling its `choice` names (DS2-R12).
  *
  * T4: DS2-1 — each writer returns { ok: true } having written the value, or
  * { ok: false, rule } having written nothing; DS2-5 — it converts its input to
@@ -67,7 +67,7 @@ const refused = (rule: string) => ({ result: { ok: false, rule }, text: "" });
 
 // ─── 5.1 String literal in code ────────────────────────────────────────
 
-describe("string writer (construction.md 5.1)", () => {
+describe("string writer (typst-emitter-construction.md 5.1)", () => {
   it('string.end-and-escape: " and \\ are escaped, nothing else changes', () => {
     expect(run((o) => writeString('say "hi" \\ ok', o))).toEqual(ok('"say \\"hi\\" \\\\ ok"'));
   });
@@ -76,8 +76,8 @@ describe("string writer (construction.md 5.1)", () => {
     expect(run((o) => writeString("a\\nb", o))).toEqual(ok('"a\\\\nb"'));
   });
 
-  // T4: R13 — a newline character in a string's value is written as it is.
-  it("R13, string.end-and-escape: a newline character is written as it is", () => {
+  // T4: DS2-R13 — a newline character in a string's value is written as it is.
+  it("DS2-R13, string.end-and-escape: a newline character is written as it is", () => {
     expect(run((o) => writeString("a\nb", o))).toEqual(ok('"a\nb"'));
   });
 
@@ -118,7 +118,7 @@ describe("string writer (construction.md 5.1)", () => {
 
 // ─── 5.2 Bare length ───────────────────────────────────────────────────
 
-describe("length writer (construction.md 5.2; DS2-11, DS2-13, DS2-15, DS2-36, DS2-44, DS2-47, DS2-51)", () => {
+describe("length writer (typst-emitter-construction.md 5.2; DS2-11, DS2-13, DS2-15, DS2-36, DS2-44, DS2-47, DS2-51)", () => {
   // T1: OpenDocument-v1.4-schema.rng:6951-6955 — an ODF length is an optional
   // -, digits with an optional . and digits or a . and digits, then a unit.
   it.each(["21cm", "29.7cm", "-1.5in", ".5mm", "12pt", "0cm", "5.0cm", "007mm"])(
@@ -258,7 +258,7 @@ describe("length writer (construction.md 5.2; DS2-11, DS2-13, DS2-15, DS2-36, DS
 
 // ─── 5.3 Font size ─────────────────────────────────────────────────────
 
-describe("font-size writer (construction.md 5.3; DS2-5, DS2-11, DS2-13)", () => {
+describe("font-size writer (typst-emitter-construction.md 5.3; DS2-5, DS2-11, DS2-13)", () => {
   it.each([
     [12, "12pt"],
     [10.5, "10.5pt"],
@@ -320,7 +320,7 @@ describe("font-size writer (construction.md 5.3; DS2-5, DS2-11, DS2-13)", () => 
 
 // ─── 5.4 Positive integer ──────────────────────────────────────────────
 
-describe("positive-integer writer (construction.md 5.4; DS2-40, R19 (5))", () => {
+describe("positive-integer writer (typst-emitter-construction.md 5.4; DS2-40, DS2-R19 (5))", () => {
   it.each([
     [1, "1"],
     [3, "3"],
@@ -329,7 +329,7 @@ describe("positive-integer writer (construction.md 5.4; DS2-40, R19 (5))", () =>
     expect(run((o) => writePositiveInteger(v, o))).toEqual(ok(w));
   });
 
-  it("R19 (5): a text of digits with leading zeros is written as handed", () => {
+  it("DS2-R19 (5): a text of digits with leading zeros is written as handed", () => {
     expect(run((o) => writePositiveInteger("007" as unknown as number, o))).toEqual(ok("007"));
   });
 
@@ -341,7 +341,7 @@ describe("positive-integer writer (construction.md 5.4; DS2-40, R19 (5))", () =>
     [1e20, "integer.overflow"], // String(1e20) is 21 digits, above 2^63 − 1
     [1.5, "integer.decimal"],
     [1e21, "integer.decimal"], // String(1e21) is "1e+21"
-  ])("R19 (5): %p is left out and names %s", (v, rule) => {
+  ])("DS2-R19 (5): %p is left out and names %s", (v, rule) => {
     expect(run((o) => writePositiveInteger(v, o))).toEqual(refused(rule));
   });
 
@@ -353,14 +353,14 @@ describe("positive-integer writer (construction.md 5.4; DS2-40, R19 (5))", () =>
     ["abc", "integer.decimal"],
     ["", "integer.decimal"],
     ["+5", "integer.decimal"],
-  ])("R19 (5): the wrong-typed %j is left out and names %s", (v, rule) => {
+  ])("DS2-R19 (5): the wrong-typed %j is left out and names %s", (v, rule) => {
     expect(run((o) => writePositiveInteger(v as unknown as number, o))).toEqual(refused(rule));
   });
 });
 
 // ─── 5.5 Label ─────────────────────────────────────────────────────────
 
-describe("label writer (construction.md 5.5; DS2-21)", () => {
+describe("label writer (typst-emitter-construction.md 5.5; DS2-21)", () => {
   it.each(["intro", "a.b:c-d_e", "_x", "-x", "9"])(
     "label.literal: the ASCII name %j is written <name>",
     (v) => {
@@ -385,12 +385,12 @@ describe("label writer (construction.md 5.5; DS2-21)", () => {
 
 // ─── 5.6 and 5.7 Comments ──────────────────────────────────────────────
 
-describe("block-comment writer (construction.md 5.6; DS2-8)", () => {
+describe("block-comment writer (typst-emitter-construction.md 5.6; DS2-8)", () => {
   it("block-comment.delimiters: a value with neither /* nor */ is written as it is", () => {
     expect(run((o) => writeBlockComment("photo.png 17cm", o))).toEqual(ok("photo.png 17cm"));
   });
 
-  it("R13: a newline character in the value is written as it is", () => {
+  it("DS2-R13: a newline character in the value is written as it is", () => {
     expect(run((o) => writeBlockComment("a\nb", o))).toEqual(ok("a\nb"));
   });
 
@@ -399,7 +399,7 @@ describe("block-comment writer (construction.md 5.6; DS2-8)", () => {
   });
 });
 
-describe("line-comment writer (construction.md 5.7; DS2-8)", () => {
+describe("line-comment writer (typst-emitter-construction.md 5.7; DS2-8)", () => {
   it("newline.chars: a value with no newline character is written as it is", () => {
     expect(run((o) => writeLineComment("Intro /* x */", o))).toEqual(ok("Intro /* x */"));
   });
@@ -414,7 +414,7 @@ describe("line-comment writer (construction.md 5.7; DS2-8)", () => {
 
 // ─── 5.9 Heading marker, 5.10 Identifier ───────────────────────────────
 
-describe("heading-marker writer (construction.md 5.9; DS2-41)", () => {
+describe("heading-marker writer (typst-emitter-construction.md 5.9; DS2-41)", () => {
   it.each([
     [1, "="],
     [6, "======"],
@@ -427,7 +427,7 @@ describe("heading-marker writer (construction.md 5.9; DS2-41)", () => {
   });
 });
 
-describe("identifier writer (construction.md 5.10)", () => {
+describe("identifier writer (typst-emitter-construction.md 5.10)", () => {
   it.each(["left", "right", "center", "start", "end"])(
     "identifier.alignment: %s is written as it is",
     (v) => {
@@ -442,7 +442,7 @@ describe("identifier writer (construction.md 5.10)", () => {
 
 // ─── 5.8 Markup text ───────────────────────────────────────────────────
 
-describe("markup writer (construction.md 5.8; DS2-19, R1, R2, R7, R11)", () => {
+describe("markup writer (typst-emitter-construction.md 5.8; DS2-19, DS2-R1, DS2-R2, DS2-R7, DS2-R11)", () => {
   /** Mid-text: a letter before, a letter after, not at line start or after an expression. */
   const MID: MarkupContext = { prev: "a", next: "a", lineStart: false, afterExpression: false };
   const LINE: MarkupContext = { prev: "\n", next: "a", lineStart: true, afterExpression: false };
@@ -468,13 +468,13 @@ describe("markup writer (construction.md 5.8; DS2-19, R1, R2, R7, R11)", () => {
     expect(md(`x${c}y`)).toBe(`x\\${c}y`);
   });
 
-  // T4: R1 — * _ < @ are escaped everywhere, wider than their rows' when.
+  // T4: DS2-R1 — * _ < @ are escaped everywhere, wider than their rows' when.
   it.each([
     ["*", "markup.star"],
     ["_", "markup.underscore"],
     ["<", "markup.less-than"],
     ["@", "markup.at"],
-  ])("R1: %s is escaped everywhere (%s)", (c) => {
+  ])("DS2-R1: %s is escaped everywhere (%s)", (c) => {
     expect(md(`x${c}y`)).toBe(`x\\${c}y`);
     expect(md(`x ${c} y`)).toBe(`x \\${c} y`);
   });
@@ -486,8 +486,8 @@ describe("markup writer (construction.md 5.8; DS2-19, R1, R2, R7, R11)", () => {
     expect(md("http://x")).toBe("http:\\//x");
   });
 
-  // T4: R7 — the writer sees the two characters that follow it.
-  it("R7, markup.slash: a / followed by the start of a comment the serializer writes next", () => {
+  // T4: DS2-R7 — the writer sees the two characters that follow it.
+  it("DS2-R7, markup.slash: a / followed by the start of a comment the serializer writes next", () => {
     expect(md("a/", { ...MID, next: "/*" })).toBe("a\\/");
     expect(md("a/", { ...MID, next: "/x" })).toBe("a\\/");
     expect(md("a/", { ...MID, next: "#x" })).toBe("a/");
@@ -515,8 +515,8 @@ describe("markup writer (construction.md 5.8; DS2-19, R1, R2, R7, R11)", () => {
     expect(md("-5", { ...MID, prev: '"' })).toBe("\\-5");
   });
 
-  // T4: R2, DS2-39 — white space after a marker is U+0020, U+0009 to U+000D or above U+007F.
-  it("R2, DS2-39, markup.dash: at line start, - before a space, a no-break space, the end or a comment start", () => {
+  // T4: DS2-R2, DS2-39 — white space after a marker is U+0020, U+0009 to U+000D or above U+007F.
+  it("DS2-R2, DS2-39, markup.dash: at line start, - before a space, a no-break space, the end or a comment start", () => {
     expect(md("- x", LINE)).toBe("\\- x");
     expect(md("-\u00a0x", LINE)).toBe("\\-\u00a0x");
     expect(md("-", END)).toBe("\\-");
@@ -544,8 +544,8 @@ describe("markup writer (construction.md 5.8; DS2-19, R1, R2, R7, R11)", () => {
     expect(md("18446744073709551616. x", LINE)).toBe("18446744073709551616. x");
   });
 
-  // T4: R11 — = at line start is escaped whatever follows.
-  it("R11, markup.equals: = at line start whatever follows, and not elsewhere", () => {
+  // T4: DS2-R11 — = at line start is escaped whatever follows.
+  it("DS2-R11, markup.equals: = at line start whatever follows, and not elsewhere", () => {
     expect(md("= x", LINE)).toBe("\\= x");
     expect(md("=x", LINE)).toBe("\\=x");
     expect(md("==", END)).toBe("\\==");
@@ -559,7 +559,7 @@ describe("markup writer (construction.md 5.8; DS2-19, R1, R2, R7, R11)", () => {
     expect(md("a + b")).toBe("a + b");
   });
 
-  // T4: R26 — a line start is kept over plain spaces: Typst's parser holds
+  // T4: DS2-R26 — a line start is kept over plain spaces: Typst's parser holds
   // at_start until the first expression of the line, and a space is trivia
   // (the five line-start rows' when). The spaces stay plain.
   it.each([
@@ -572,28 +572,28 @@ describe("markup writer (construction.md 5.8; DS2-19, R1, R2, R7, R11)", () => {
     [" / a: b", " \\/ a: b", "markup.slash"],
     [" 1. b", " 1\\. b", "markup.dot"],
     [" 12. b", " 12\\. b", "markup.dot"],
-  ])("R26: at line start after plain spaces, %j is written %j (%s)", (v, w) => {
+  ])("DS2-R26: at line start after plain spaces, %j is written %j (%s)", (v, w) => {
     expect(md(v, LINE)).toBe(w);
   });
 
-  // T4: R26 — only U+0020 keeps the line start; any other character before the
+  // T4: DS2-R26 — only U+0020 keeps the line start; any other character before the
   // marker is text, which ends it (lexer.rs:1135-1139: in markup a space is
   // U+0020, a tab or a newline character, and the serializer rewrites the last two).
-  it("R26: a marker after text, or after a no-break space, at line start is not at line start", () => {
+  it("DS2-R26: a marker after text, or after a no-break space, at line start is not at line start", () => {
     expect(md("a - b", LINE)).toBe("a - b");
     expect(md(" x - b", LINE)).toBe(" x - b");
     expect(md("\u00a0- b", LINE)).toBe("\u00a0- b");
     expect(md(" a. b", LINE)).toBe(" a. b");
   });
 
-  it("R26: plain spaces before a marker that is not at line start change nothing", () => {
+  it("DS2-R26: plain spaces before a marker that is not at line start change nothing", () => {
     expect(md(" - b")).toBe(" - b");
     expect(md(" 1. b")).toBe(" 1. b");
   });
 
-  // T4: DS2-20, R6 — the first character after an embedded expression.
+  // T4: DS2-20, DS2-R6 — the first character after an embedded expression.
   it.each(["(", ".", ";"])(
-    "DS2-20, R6, markup.after-expression: %s first after an embedded expression is escaped",
+    "DS2-20, DS2-R6, markup.after-expression: %s first after an embedded expression is escaped",
     (c) => {
       const after: MarkupContext = { ...MID, prev: "]", afterExpression: true };
       expect(md(`${c}x`, after)).toBe(`\\${c}x`);
@@ -626,7 +626,7 @@ describe("markup writer (construction.md 5.8; DS2-19, R1, R2, R7, R11)", () => {
 
   // T3: parser.rs:50-61 \u2014 the escape is the line's first expression, so the
   // line start ends at it, as at any escape; markup.dash's other conditions hold.
-  it("DS2-71, R26: after the escape a - before a space is text, and - before a digit is escaped", () => {
+  it("DS2-71, DS2-R26: after the escape a - before a space is text, and - before a digit is escaped", () => {
     expect(md("\ufeff- x", START)).toBe("\\u{feff}- x");
     expect(md("\ufeff-1", START)).toBe("\\u{feff}\\-1");
   });
