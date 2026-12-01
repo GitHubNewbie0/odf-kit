@@ -158,9 +158,10 @@ describe("the file and its header (DS2-2, DS2-28; FA-1: an implementation row is
 
   // T4: DS2-50 — one row added for two single spaces that meet: 53 + 1; DS2-58
   // one for a block comment that starts a block after a list item: 54 + 1;
-  // DS2-56, DS2-57 and DS2-61 five for how a table places its cells: 55 + 5.
-  it("DS2-50, DS2-58, DS2-56, DS2-57, DS2-61: holds 60 rows", () => {
-    expect(data.rows.length).toBe(60);
+  // DS2-56, DS2-57 and DS2-61 five for how a table places its cells: 55 + 5;
+  // DS2-71 one for a U+FEFF that opens a file's text: 60 + 1.
+  it("DS2-50, DS2-58, DS2-56, DS2-57, DS2-61, DS2-71: holds 61 rows", () => {
+    expect(data.rows.length).toBe(61);
   });
 });
 
@@ -552,10 +553,10 @@ describe("markup: calls that add only a style, between two lists (DS2-53)", () =
   });
 
   // T4: DS2-53 changes one row; DS2-54 needs none, since an empty list writes
-  // nothing. The rows added since are DS2-58's one and the five of DS2-56,
-  // DS2-57 and DS2-61.
-  it("DS2-53, DS2-54: they add no row; with the six added since the extraction holds 60 rows", () => {
-    expect(data.rows.length).toBe(60);
+  // nothing. The rows added since are DS2-58's one, the five of DS2-56,
+  // DS2-57 and DS2-61, and DS2-71's one.
+  it("DS2-53, DS2-54: they add no row; with the seven added since the extraction holds 61 rows", () => {
+    expect(data.rows.length).toBe(61);
   });
 });
 
@@ -1380,6 +1381,40 @@ describe("identifier: the alignment words (DS2-24)", () => {
     expect(r.effect).toMatch(/do not settle/);
     expect(cites(r, SCOPE, 46, 57)).toBe(true);
     expect(cites(r, LIBRARY, 329, 354)).toBe(true);
+  });
+});
+
+describe("markup: a U+FEFF that opens a file's text (DS2-71)", () => {
+  // T3: typst-kit files.rs:209-210 — a file's bytes lose one leading EF BB BF,
+  // the UTF-8 form of U+FEFF, before the source is made (213-223; 150-151).
+  const FILES = "crates/typst-kit/src/files.rs";
+
+  it("DS2-71: markup.file-start is a markup-text row for U+FEFF, parsed from the byte string at files.rs:209", () => {
+    const r = row("markup.file-start");
+    expect(r.context).toBe("markup-text");
+    expect(r.chars).toEqual(["\ufeff"]);
+    expect(r.literal).toEqual(["\ufeff"]);
+    expect(r.source[0]).toMatchObject({ root: TYPST, file: FILES, lines: "209-210" });
+  });
+
+  it("DS2-71: it cites where the mark is taken off, on both paths that make a source, and the comment that says so", () => {
+    const r = row("markup.file-start");
+    expect(cites(r, FILES, 209, 210)).toBe(true);
+    expect(cites(r, FILES, 213, 223)).toBe(true);
+    expect(cites(r, FILES, 150, 151)).toBe(true);
+  });
+
+  // T4: DS2-71 — written in another form, the escape of markup.backslash,
+  // which Typst reads back as the code point.
+  it("DS2-71: the writer writes it in another form, and the row cites the escape's lexing, its character and its evaluation", () => {
+    const r = row("markup.file-start");
+    expect(r.writer).toBe("other-form");
+    expect(r.writerWhen).toBeUndefined();
+    expect(cites(r, LEXER, 524, 540)).toBe(true);
+    expect(cites(r, AST, 614, 629)).toBe(true);
+    expect(cites(r, EVAL_MARKUP, 121, 126)).toBe(true);
+    expect(r.when).toMatch(/first character of a file's text/);
+    expect(r.effect).toMatch(/\\u\{feff\}/);
   });
 });
 

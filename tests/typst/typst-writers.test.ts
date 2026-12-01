@@ -604,15 +604,43 @@ describe("markup writer (construction.md 5.8; DS2-19, R1, R2, R7, R11)", () => {
   it("markup.other: : > h and other characters are written as they are", () => {
     expect(md("a: b > c h x \u00e9")).toBe("a: b > c h x \u00e9");
   });
+
+  // T3: markup.file-start \u2014 a U+FEFF that opens a file's text is taken off
+  // before the source is made (typst-kit files.rs:209-223). T4: DS2-71 \u2014 the
+  // output's first character, where nothing was written before (prev ""), is
+  // written as the escape \u{feff} (markup.backslash); any other as it is.
+  const START: MarkupContext = { prev: "", next: "", lineStart: true, afterExpression: false };
+
+  it.each([
+    ["U+FEFF alone", "\ufeff", "\\u{feff}"],
+    ["U+FEFF then a", "\ufeffa", "\\u{feff}a"],
+    ["two U+FEFF", "\ufeff\ufeff", "\\u{feff}\ufeff"],
+    ["U+FEFF, a, U+FEFF", "\ufeffa\ufeff", "\\u{feff}a\ufeff"],
+  ])("DS2-71: at the output's start, %s is written %j", (_, v, w) => {
+    expect(md(v, START)).toBe(w);
+  });
+
+  it("DS2-71: after anything written, U+FEFF is written as it is", () => {
+    expect(md("\ufeffa", LINE)).toBe("\ufeffa");
+  });
+
+  // T3: parser.rs:50-61 \u2014 the escape is the line's first expression, so the
+  // line start ends at it, as at any escape; markup.dash's other conditions hold.
+  it("DS2-71, R26: after the escape a - before a space is text, and - before a digit is escaped", () => {
+    expect(md("\ufeff- x", START)).toBe("\\u{feff}- x");
+    expect(md("\ufeff-1", START)).toBe("\\u{feff}\\-1");
+  });
 });
 
 // ─── Properties ────────────────────────────────────────────────────────
 
 describe("properties (CLAUDE.md: length work adds property tests)", () => {
   // T3: markup.backslash — a \ before any character that is not white space
-  // reads back as that character (lexer.rs:524-548). The writer only puts a \
-  // before characters, so taking each \ and the character after it as that
-  // character gives back the text.
+  // reads back as that character, and \u{ hex digits } as that code point
+  // (lexer.rs:524-548; ast.rs:614-629). The writer puts a \ before characters,
+  // and writes \u{feff} for a U+FEFF that opens the output (T4: DS2-71), so
+  // taking each escape as its character gives back the text. A document's \ is
+  // written \\, so \u{ comes only from DS2-71.
   it("markup.backslash: removing each escape gives back the text, in any context", () => {
     const context = fc.record({
       prev: fc.string({ maxLength: 1 }),
@@ -629,7 +657,10 @@ describe("properties (CLAUDE.md: length work adds property tests)", () => {
     fc.assert(
       fc.property(textArb, context, (s, ctx) => {
         const out = run((o) => writeMarkup(s, ctx, o)).text;
-        expect(out.replace(/\\(.)/gsu, "$1")).toBe(s);
+        const read = out.replace(/\\u\{([0-9a-f]+)\}|\\(.)/gsu, (_, hex?: string, c?: string) =>
+          hex !== undefined ? String.fromCodePoint(parseInt(hex, 16)) : c!,
+        );
+        expect(read).toBe(s);
       }),
     );
   });

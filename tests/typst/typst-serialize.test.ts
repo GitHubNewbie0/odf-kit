@@ -442,6 +442,49 @@ describe("a line start's digits and . across a node that writes nothing (DS2-68;
   });
 });
 
+describe("a U+FEFF that opens the output (DS2-71; markup.file-start)", () => {
+  // T3: markup.file-start — Typst takes a U+FEFF that opens a file's text off
+  // before the source is made (typst-kit files.rs:209-223). T4: DS2-71 — the
+  // output's first character is written as the escape \u{feff}
+  // (markup.backslash); any other U+FEFF is written as it is.
+  it.each<[string, Block[], string]>([
+    ["U+FEFF alone", [p("\ufeff")], "\\u{feff}"],
+    ["U+FEFF then a", [p("\ufeffa")], "\\u{feff}a"],
+    ["two U+FEFF", [p("\ufeff\ufeff")], "\\u{feff}\ufeff"],
+    ["a second U+FEFF later in the first text", [p("\ufeffa\ufeff")], "\\u{feff}a\ufeff"],
+    ["U+FEFF after a node that writes nothing", [p(nothing, "\ufeffa")], "\\u{feff}a"],
+    ["U+FEFF then - x", [p("\ufeff- x")], "\\u{feff}- x"],
+    // T4: DS2-22 \u2014 a depth the integer writer leaves out writes a paragraph.
+    ["U+FEFF in a heading written as a paragraph", [h(0, "\ufeffa")], "\\u{feff}a"],
+  ])("DS2-71: %s, opening the output, is written with the escape", (_, blocks, w) => {
+    expect(text(...blocks)).toBe(w);
+  });
+
+  // T4: DS2-71 — anything written first makes the U+FEFF not the first character.
+  it.each<[string, Block[], string]>([
+    ["a heading's marker", [h(1, "\ufeffa")], "= \ufeffa"],
+    ["a list item's marker", [list("\ufeffa")], "- \ufeffa"],
+    [
+      "a table call",
+      [{ kind: "table", columns: at(1, "columns"), rows: [[cell(p("\ufeffa"))]] }],
+      "#table(\n  columns: 1,\n  [\ufeffa]\n)",
+    ],
+    ["an #align call", [aligned("left", "\ufeffa")], "#align(left)[\ufeffa]"],
+    ["a first paragraph", [p("x"), p("\ufeffa")], "x\n\n\ufeffa"],
+    ["an image's block comment", [p(image("i"), "\ufeff")], "/* [image: i] */\ufeff"],
+    ["a label", [p(label("l"), "\ufeff")], "<l>\ufeff"],
+    ["a section's line comment", [section("S", p("\ufeff"))], "// Section: S\n\ufeff"],
+    ["a string written for a leading space", [p(" \ufeff")], '#" "\ufeff'],
+  ])("DS2-71: after %s, U+FEFF is written as it is", (_, blocks, w) => {
+    expect(text(...blocks)).toBe(w);
+  });
+
+  it("DS2-71: after the page rule, U+FEFF is written as it is", () => {
+    const r = serialize({ setPage: { width: at("10cm", "width") }, blocks: [p("\ufeffa")] });
+    expect(r.text).toBe("#set page(width: 10cm)\n\n\ufeffa");
+  });
+});
+
 describe("after an embedded expression (DS2-20, markup.after-expression)", () => {
   // T4: DS2-20 — construction.md 9.1's example with strong in place of underline.
   it("DS2-20: a . right after a call's ] is escaped", () => {

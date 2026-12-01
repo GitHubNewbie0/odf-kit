@@ -45,7 +45,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T4: bump on any change that alters the generated output.
-const EXTRACTOR_VERSION = "1.10.0";
+const EXTRACTOR_VERSION = "1.11.0";
 const EXTRACTOR_NAME = "tools/extract-typst-syntax.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -167,6 +167,7 @@ const LAYOUTER = "crates/typst-layout/src/grid/layouter.rs";
 const PDF_CONVERT = "crates/typst-pdf/src/convert.rs";
 const PDF_UTIL = "crates/typst-pdf/src/util.rs";
 const RESOLVE = "crates/typst-library/src/layout/grid/resolve.rs";
+const KIT_FILES = "crates/typst-kit/src/files.rs";
 
 // Under spec/rust/1.95.0/.
 const CHAR_METHODS = "library/core/src/char/methods.rs";
@@ -212,7 +213,20 @@ const escapeArms = (text) =>
     (m) => rustChar(m[1]) + (m[2] === undefined ? "" : rustChar(m[2])),
   );
 
-const PARSERS = { charLiterals, stringLiterals, escapeArms };
+/**
+ * Every Rust byte-string literal in the text, b"…" with \xHH escapes, decoded
+ * as UTF-8: the bytes of files.rs:209 give the one character they encode. The
+ * decoder keeps a leading U+FEFF, which is the character read.
+ */
+const utf8ByteStrings = (text) =>
+  [...text.matchAll(/b"((?:\\x[0-9A-Fa-f]{2}|[^"\\])*)"/g)].map((m) => {
+    const bytes = [...m[1].matchAll(/\\x([0-9A-Fa-f]{2})|([^\\])/g)].map((b) =>
+      b[1] !== undefined ? parseInt(b[1], 16) : b[2].charCodeAt(0),
+    );
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(new Uint8Array(bytes));
+  });
+
+const PARSERS = { charLiterals, stringLiterals, escapeArms, utf8ByteStrings };
 
 // ---------------------------------------------------------------------------
 // The rows
@@ -767,6 +781,24 @@ const ROWS = [
     effect: "starts an embedded code expression (parser.rs:116)",
     writer: "escape",
     source: [src(LEXER, "101"), src(LEXER, "503"), src(PARSER, "116")],
+  },
+  {
+    id: "markup.file-start",
+    context: "markup-text",
+    chars: ["\ufeff"],
+    when: "the first character of a file's text: one leading EF BB BF, the UTF-8 form of U+FEFF, is taken off the file's bytes before the source is made from them (typst-kit files.rs:209-210), on both paths that make a source (213-223), so that it stays in the file and not in the source (150-151)",
+    effect: "not in the source, so not in the document; the escape \\u{feff} is an escape sequence (lexer.rs:524-540) whose character is the code point its hex digits give (ast.rs:614-629), and it evaluates to that character (typst-eval markup.rs:121-126)",
+    writer: "other-form",
+    source: [
+      src(KIT_FILES, "209-210"),
+      src(KIT_FILES, "213-223"),
+      src(KIT_FILES, "150-151"),
+      src(LEXER, "524-540"),
+      src(AST, "614-629"),
+      src(EVAL_MARKUP, "121-126"),
+    ],
+    literal: { from: 0, parse: "utf8ByteStrings", set: ["\ufeff"] },
+    basis: "DS2-71; DS2-19",
   },
   {
     id: "markup.brackets",

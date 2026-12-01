@@ -17,6 +17,7 @@ import {
   ALWAYS_ESCAPED,
   COMMENT_DELIMITERS,
   ENGINE_RULES,
+  FILE_START,
   FONT_SIZE_LIMIT_EXPONENT,
   MAX_I64,
   MAX_LENGTH_INTEGER_DIGITS,
@@ -362,6 +363,13 @@ export function writeMarkup(value: string, ctx: MarkupContext, out: Out): WriteR
     const spaceOrEnd =
       n1 === undefined || isWideSpace(n1) || (n1 === "/" && (n2 === "/" || n2 === "*"));
 
+    // T4: DS2-71 — the output's first character (nothing written before it,
+    // so prev is "") is written as the escape \u{…} when its row takes it off
+    // (markup.file-start), which reads back as the code point (markup.backslash).
+    if (i === 0 && ctx.prev === "" && FILE_START.has(c)) {
+      text += `\\u{${c.codePointAt(0)!.toString(16)}}`;
+      continue;
+    }
     let escape =
       ALWAYS_ESCAPED.has(c) || (i === 0 && ctx.afterExpression && AFTER_EXPRESSION.has(c));
     if (!escape) {

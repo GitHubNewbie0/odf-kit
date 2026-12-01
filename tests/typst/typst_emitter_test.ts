@@ -1502,6 +1502,64 @@ describe("modelToTypst — the mapping", () => {
     expect(enums("1. x")).toBe(1);
   });
 
+  // T4: DS2-71 — a U+FEFF that opens the output is written \u{feff}; any other
+  // as it is (markup.file-start, markup.backslash).
+  test.each<[string, BodyNode[], PageLayout | undefined, string]>([
+    ["U+FEFF alone", [para("\ufeff")], undefined, "\\u{feff}"],
+    ["U+FEFF then a", [para("\ufeffa")], undefined, "\\u{feff}a"],
+    ["two U+FEFF", [para("\ufeff\ufeff")], undefined, "\\u{feff}\ufeff"],
+    [
+      "U+FEFF after a page rule",
+      [para("\ufeffa")],
+      { width: "10cm" },
+      "#set page(width: 10cm)\n\n\ufeffa",
+    ],
+    ["U+FEFF opening a heading", [heading("\ufeffa", 1)], undefined, "= \ufeffa"],
+    ["U+FEFF opening a list item", [list(false, "\ufeffa")], undefined, "- \ufeffa"],
+    [
+      "U+FEFF opening a table cell",
+      [table(row(cell("\ufeffa")))],
+      undefined,
+      "#table(\n  columns: 1,\n  [\ufeffa]\n)",
+    ],
+    [
+      "U+FEFF at the start of a second paragraph",
+      [para("x"), para("\ufeffa")],
+      undefined,
+      "x\n\n\ufeffa",
+    ],
+  ])("DS2-71: %s", (_, body, page, w) => {
+    expect(modelToTypst(doc(body, page))).toBe(w);
+  });
+
+  // T4: DS2-26 — the pinned compiler, loading the text as a source the way the
+  // property test does (addSource, then include), finds the U+FEFF in the
+  // document. The text unescaped is the channel's control: it loses it.
+  test("DS2-71, markup.file-start: Typst 0.15.1 reads each U+FEFF back from the text loaded as a source", () => {
+    const require = createRequire(import.meta.url);
+    const { NodeCompiler } = require("@myriaddreamin/typst-ts-node-compiler") as {
+      NodeCompiler: typeof Compiler;
+    };
+    const nc = NodeCompiler.create();
+    const path = `${process.cwd()}/odf-kit-feff.typ`;
+    const holds = (typ: string): string => {
+      nc.addSource(path, typ);
+      const result = nc.compile({ mainFileContent: '#metadata(include "/odf-kit-feff.typ") <v>' });
+      expect(result.hasError()).toBe(false);
+      const found = nc.query(result.result as Parameters<Compiler["query"]>[0], {
+        selector: "<v>",
+        field: "value",
+      });
+      return JSON.stringify(found);
+    };
+    const count = (s: string): number => [...s].filter((c) => c === "\ufeff").length;
+    expect(count(holds(modelToTypst(doc([para("\ufeff")]))))).toBe(1);
+    expect(count(holds(modelToTypst(doc([para("\ufeffa")]))))).toBe(1);
+    expect(count(holds(modelToTypst(doc([para("\ufeff\ufeff")]))))).toBe(2);
+    expect(count(holds(modelToTypst(doc([para("x"), para("\ufeffa")]))))).toBe(1);
+    expect(count(holds("\ufeffa"))).toBe(0);
+  });
+
   test("construction.md part 4: a line-break span is a line break whatever else it carries", () => {
     expect(inline({ text: "a" }, { text: "", lineBreak: true, bold: true }, { text: "b" })).toBe(
       "a\\ b",

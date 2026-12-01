@@ -238,6 +238,13 @@ export const ENGINE_RULES = {
     condition:
       "always (lexer.rs:503); at the start of the file, # followed by ! starts a shebang line (101)",
   },
+  "markup.file-start": {
+    context: "markup-text",
+    chars: ["\ufeff"],
+    writer: "other-form",
+    condition:
+      "the first character of a file's text: one leading EF BB BF, the UTF-8 form of U+FEFF, is taken off the file's bytes before the source is made from them (typst-kit files.rs:209-210), on both paths that make a source (213-223), so that it stays in the file and not in the source (150-151)",
+  },
   "markup.brackets": {
     context: "markup-text",
     chars: ["[", "]"],
@@ -454,6 +461,9 @@ export const ALWAYS_ESCAPED: ReadonlySet<string> = new Set([
   ...ENGINE_RULES["markup.less-than"].chars,
   ...ENGINE_RULES["markup.at"].chars,
 ]);
+
+/** Written as the escape \u{…} when it is the output's first character (row markup.file-start; DS2-71). */
+export const FILE_START: ReadonlySet<string> = new Set(ENGINE_RULES["markup.file-start"].chars);
 
 /** Escaped when first after an embedded expression (row markup.after-expression; DS2-20). */
 export const AFTER_EXPRESSION: ReadonlySet<string> = new Set(

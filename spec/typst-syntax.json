@@ -4,7 +4,7 @@
     "file": "typst-syntax.json",
     "extractor": {
       "name": "tools/extract-typst-syntax.mjs",
-      "version": "1.10.0"
+      "version": "1.11.0"
     },
     "authority": {
       "format": "Typst",
@@ -86,6 +86,11 @@
         "root": "spec/typst/v0.15.1/",
         "file": "crates/typst-eval/src/markup.rs",
         "sha256": "bd7118971b2e31c044d0cbafe4fa54544accd2e93200b62851fcca8e5d1fcb28"
+      },
+      {
+        "root": "spec/typst/v0.15.1/",
+        "file": "crates/typst-kit/src/files.rs",
+        "sha256": "762f1c136724052f578cedf3efc2b5a85d44a600beec3f9619c90933bce22beb"
       },
       {
         "root": "spec/typst/v0.15.1/",
@@ -515,7 +520,7 @@
       }
     },
     "counts": {
-      "rows": 60,
+      "rows": 61,
       "perContext": {
         "string": 4,
         "bare-length": 8,
@@ -524,7 +529,7 @@
         "label": 2,
         "block-comment": 1,
         "line-comment": 1,
-        "markup-text": 27,
+        "markup-text": 28,
         "heading-marker": 3,
         "identifier": 2
       }
@@ -1942,6 +1947,58 @@
           "lines": "116",
           "sha256": "e61dafa5b3f07524c8ac3ab93f098b297b33dba38c49ff382420c612d89f557d"
         }
+      ],
+      "kind": "T3"
+    },
+    {
+      "id": "markup.file-start",
+      "context": "markup-text",
+      "chars": [
+        "﻿"
+      ],
+      "when": "the first character of a file's text: one leading EF BB BF, the UTF-8 form of U+FEFF, is taken off the file's bytes before the source is made from them (typst-kit files.rs:209-210), on both paths that make a source (213-223), so that it stays in the file and not in the source (150-151)",
+      "effect": "not in the source, so not in the document; the escape \\u{feff} is an escape sequence (lexer.rs:524-540) whose character is the code point its hex digits give (ast.rs:614-629), and it evaluates to that character (typst-eval markup.rs:121-126)",
+      "writer": "other-form",
+      "source": [
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-kit/src/files.rs",
+          "lines": "209-210",
+          "sha256": "fffc66e3a51f0689640c942b4c321a7305a69b2382fe875a8dd920df1e8f9370"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-kit/src/files.rs",
+          "lines": "213-223",
+          "sha256": "9ae09500cdd006718224ff865fc843131c8c2c8d7f93ba7494b0a2ef8f58ad4a"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-kit/src/files.rs",
+          "lines": "150-151",
+          "sha256": "03abc50631d5bb0a4162b20d93e33431d15d743bffadb9edabced4b7b6c133ff"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/lexer.rs",
+          "lines": "524-540",
+          "sha256": "9b2c17b358c6798cebb483e6dc0b2f6e88a46d7b75abbf1d7aecbb338c047728"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-syntax/src/ast.rs",
+          "lines": "614-629",
+          "sha256": "3205e557dda33b8a70c92c123d07f5c0a84f9995655ba6e174325993e25a1745"
+        },
+        {
+          "root": "spec/typst/v0.15.1/",
+          "file": "crates/typst-eval/src/markup.rs",
+          "lines": "121-126",
+          "sha256": "95cc26f41c9ed3f8c1cd04eade23ad54b730bf40f9c2431aa9ae8fa74e1b67f1"
+        }
+      ],
+      "literal": [
+        "﻿"
       ],
       "kind": "T3"
     },

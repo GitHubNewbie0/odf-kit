@@ -1134,6 +1134,9 @@ interface Observation {
   readonly problems: (values: boolean) => string[];
 }
 
+/** T4: DS2-71 — how a U+FEFF that opens the output is written (row markup.file-start). */
+const FIRST_FEFF = "\\u{feff}";
+
 /** One `#set page(…)` rule on one line: arguments, and the margin's parenthesized dictionary. */
 const PAGE_RULE = /^#set page\((?:[^()\n]|\([^()\n]*\))*\)$/;
 
@@ -1145,11 +1148,19 @@ const PAGE_RULE = /^#set page\((?:[^()\n]|\([^()\n]*\))*\)$/;
  * when none do; when none is written, nothing (DS2-11). A block can write no
  * text (a list with no items), so an empty body text may follow either; a
  * body text that is not empty follows a blank line.
+ *
+ * T4: DS2-71 — a U+FEFF that opens the output is written as the escape
+ * \u{feff}, and any other as it is. So when the page rule is written, a body
+ * text that opens with that escape stands after it with the character in the
+ * escape's place, and with nothing else changed. A document's \ is written \\
+ * (markup.backslash), so a body text opens with \u{feff} only by DS2-71.
  */
 function pagePrefix(full: string, body: string, pageWritten: boolean): string[] {
-  if (!full.endsWith(body))
+  const tail =
+    pageWritten && body.startsWith(FIRST_FEFF) ? "\ufeff" + body.slice(FIRST_FEFF.length) : body;
+  if (!full.endsWith(tail))
     return [`the full text does not end with the text written without the page layout`];
-  const before = full.slice(0, full.length - body.length);
+  const before = full.slice(0, full.length - tail.length);
   if (!pageWritten)
     return before === ""
       ? []
