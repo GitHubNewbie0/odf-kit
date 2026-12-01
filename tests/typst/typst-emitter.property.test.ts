@@ -28,7 +28,9 @@
 //  - Properties 3 and 4 read the emitter's text for the same model without its
 //    page layout, the body text, on a page of automatic height (T4: DS2-66;
 //    the limits below). They first check that the full text is its page rule
-//    followed by exactly the body text (pagePrefix below). They put the body
+//    followed by exactly the body text, but for a U+FEFF that opens the body,
+//    which stands in the full text as the character and in the body text as
+//    its escape (T4: DS2-71; pagePrefix below). They put the body
 //    text as a source in memory, and each main file they compile sets
 //    PAGE_AUTO before including it. The first main file only includes it.
 //    Queries on that document count each kind the engine writes that Typst
@@ -109,8 +111,9 @@
 //    no page where a table or list runs over a page break, and the emitter
 //    does not guard against that (T4: DS2-66). So they do not check the layout
 //    on the document's own page, and the check that the full text is its page
-//    rule followed by exactly that text ties what they read to the text as
-//    written.
+//    rule followed by exactly that text, but for a U+FEFF that opens the body,
+//    which stands in the full text as the character and in the body text as
+//    its escape (T4: DS2-71), ties what they read to the text as written.
 //  - After the page rule, an empty body text may follow one newline or two,
 //    because a block can write no text (a list with no items), so the
 //    serializer's join before an empty body text is not fixed by the body
@@ -1945,6 +1948,38 @@ describe("the Typst emitter's output read back by the pinned compiler (T4: DS2-9
         }),
         { numRuns: NUM_RUNS },
       );
+    },
+    TIMEOUT_MS,
+  );
+
+  // T4: R32 (1) — one fixed case for the page-prefix check's DS2-71 branch,
+  // which no drawn case reaches. It draws nothing, so the properties' draws
+  // stay as they were (DS2-70).
+  test(
+    "the page-prefix check with a page rule written and a body that opens with U+FEFF (T4: DS2-66, DS2-71, R32 (1))",
+    () => {
+      const m = {
+        metadata: {},
+        body: [{ kind: "paragraph", spans: [{ text: "\ufeffa" }] }],
+        pageLayout: { width: "10cm" },
+        toHtml: () => "",
+      } as OdtDocumentModel;
+      const modesUsed: Mode[] = [undefined, "final", "original", "changes"];
+      for (const mode of modesUsed) {
+        const o = observe(m, mode);
+        // T4: DS2-71 — after the page rule the character is written as it is.
+        expect(o.text).toBe("#set page(width: 10cm)\n\n\ufeffa");
+        expect(o.compiled().errors).toEqual([]);
+        expect(o.problems(false)).toEqual([]);
+        expect(o.problems(true)).toEqual([]);
+      }
+      // The body text opens with the escape; the full text with the escape
+      // left in after the page rule, or with the character dropped there, is
+      // not the page rule followed by the body text.
+      const body = modelToTypst({ ...m, pageLayout: undefined });
+      expect(body).toBe("\\u{feff}a");
+      expect(pagePrefix("#set page(width: 10cm)\n\n\\u{feff}a", body, true)).toHaveLength(1);
+      expect(pagePrefix("#set page(width: 10cm)\n\na", body, true)).toHaveLength(1);
     },
     TIMEOUT_MS,
   );
