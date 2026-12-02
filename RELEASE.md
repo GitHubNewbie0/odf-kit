@@ -42,7 +42,7 @@ PUBLISH METADATA
 [ ] 11c. Backup pushes current again (git push backup main --follow-tags, both repos)
 
 SECURITY RELEASE ONLY
-[ ] 12. Decide on a CVE and request it if wanted — AFTER the fix is live on npm (for our own finding, create the draft first)
+[ ] 12. Request a CVE when the CVE program's rules make it appropriate — AFTER the fix is live on npm (for our own finding, create the draft first)
 [ ] 13. Publish the advisory: at once if no CVE was requested; otherwise once the CVE is assigned, or when step 12's 5-working-day deadline passes
 [ ] 13b. Add the published advisory ID to the GitHub release body
 ```
@@ -208,8 +208,9 @@ Check the returned date on every release regardless.
 
 ## 4b. Check SECURITY.md supported versions _(before the tag)_
 
-SECURITY.md declares which release line receives security patches. It ships in
-the npm tarball, so a stale line is published and permanent for that version.
+SECURITY.md declares which release line receives security patches. It is not in
+the npm tarball (`package.json` `files`), but it is in the repository at the
+release's tag, so a stale line is published and permanent for that version.
 
 ```powershell
 Select-String -Path SECURITY.md -Pattern "currently"
@@ -400,16 +401,23 @@ tests what consumers actually get, not the working tree.
 
 ```powershell
 node tools/export-census.mjs --out-dir C:\temp\odfsmoke
-mkdir C:\temp\smoketest ; cd C:\temp\smoketest
+mkdir C:\temp\smoketest-X.Y.Z ; cd C:\temp\smoketest-X.Y.Z
 copy C:\temp\odfsmoke\tools\export-census.json census.json
 copy C:\dev\odf-kit2\tools\smoke.mjs smoke.mjs
 npm init -y
 npm pkg set type=module      # npm init -y writes type:commonjs; odf-kit is ESM-only
-npm install odf-kit
+npm install odf-kit@X.Y.Z
+npm ls odf-kit               # must show the version just published
 node smoke.mjs
 ```
 
 Omitting `npm pkg set type=module` makes every import fail.
+
+The directory must be new, which is why its name carries the version. In a
+directory left from an earlier release, `npm init -y` keeps the old
+`package.json` and `npm install odf-kit` stays inside the version range written
+there. At the 0.15.0 release a leftover `C:\temp\smoketest` installed 0.14.6,
+and the test ran against that.
 
 Asserts that every subpath imports, that census symbols and VERSION are present,
 and that a markdown→ODT→model round-trip works. Return to the repo directory
@@ -442,7 +450,7 @@ Observed on v0.14.3: the backup sat at the pre-release commit until an unrelated
 push happened to carry it forward. Nothing errors when this is skipped, which is
 why it needs a line of its own rather than trusting memory.
 
-## 12. Decide on a CVE and request it if wanted _(security releases only — AFTER step 9)_
+## 12. Request a CVE when the CVE program's rules make it appropriate _(security releases only — AFTER step 9)_
 
 Only applies when the release fixes a vulnerability, whether it was reported or
 found by our own review.
@@ -461,9 +469,12 @@ Once `npm view odf-kit version` shows the new version:
 2. Set **Patched versions** to the version just published.
 3. Apply any draft-advisory edits the release's own plan rules (e.g. severity,
    scope wording) before requesting the CVE.
-4. Decide whether to request a CVE. The request is the maintainer's choice
-   (SECURITY.md, "CVEs"), and GitHub Docs marks it optional. If none is wanted,
-   go to step 13 and publish now. If one is wanted, request it once.
+4. Request a CVE when the CVE program's rules make it appropriate (SECURITY.md,
+   "CVEs"): a real vulnerability, in a version that was released, that is or
+   will be publicly disclosed, and that has no CVE ID yet. Severity does not
+   enter. It is not appropriate for a defect in a version that was never
+   released, for a duplicate, or for what SECURITY.md puts out of scope; then go
+   to step 13 and publish now. Otherwise request it once.
    GitHub acts as a CNA and reviews the request
    usually within 72 hours (GitHub Docs, "Repository security advisories"); the
    review **publishes nothing** — the ID stays reserved until you publish.

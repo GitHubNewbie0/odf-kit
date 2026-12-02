@@ -40,9 +40,12 @@ open report, including reports filed before this version of the policy.
   already covered by an advisory, is folded into that one. The same defect at
   another site in the code is the same defect and does not get a separate
   advisory or CVE.
-- **CVEs.** The maintainer decides whether to request a CVE, and requests it
-  once, after the fix is published. Assignment is GitHub's decision on GitHub's
-  schedule. The maintainer does not track it or answer questions about it.
+- **CVEs.** A CVE is requested whenever the CVE program's rules make it
+  appropriate: for a real vulnerability in a released version, whatever its
+  severity, that is or will be publicly disclosed and has no CVE ID yet. It is
+  requested once, after the fix is published. Assignment is GitHub's decision
+  on GitHub's schedule. The maintainer does not track it or answer questions
+  about it.
 - **Credit** for the reporter in the release notes and any published security
   advisory, unless you request otherwise.
 
