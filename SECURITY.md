@@ -49,13 +49,13 @@ open report, including reports filed before this version of the policy.
 ## Supported versions
 
 odf-kit is pre-1.0 software under active development. Security patches are
-provided only for the **latest minor release line** (currently `0.14.x`). Users
+provided only for the **latest minor release line** (currently `0.15.x`). Users
 on older versions are encouraged to upgrade.
 
 | Version  | Supported |
 | -------- | --------- |
-| 0.14.x   | ✅ Yes    |
-| < 0.14.0 | ❌ No     |
+| 0.15.x   | ✅ Yes    |
+| < 0.15.0 | ❌ No     |
 
 ## In scope
 
