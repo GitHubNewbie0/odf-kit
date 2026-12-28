@@ -243,12 +243,17 @@ describe("buildRegistry — table property bags", () => {
 // ============================================================
 
 describe("resolve — basic behaviour", () => {
-  test("returns empty Maps for an unknown style name", () => {
+  test("an unknown style name, with no default style, has no properties", () => {
+    // T4: DS4-14 — a resolved style answers per property and is not a Map, so
+    // this asks the keys the reader reads from each bag instead of a size.
     const registry = buildRegistry(contentRoot(""));
     const result = resolve(registry, "text", "NonExistent");
-    expect(result.textProps.size).toBe(0);
-    expect(result.paragraphProps.size).toBe(0);
-    expect(result.cellProps.size).toBe(0);
+    expect(result.textProps.has("fo:color")).toBe(false);
+    expect(result.textProps.get("fo:font-size")).toBeUndefined();
+    expect(result.paragraphProps.has("fo:text-align")).toBe(false);
+    expect(result.paragraphProps.get("fo:line-height")).toBeUndefined();
+    expect(result.cellProps.has("fo:background-color")).toBe(false);
+    expect(result.cellProps.get("style:column-width")).toBeUndefined();
   });
 
   test("seeds result from the matching default style", () => {

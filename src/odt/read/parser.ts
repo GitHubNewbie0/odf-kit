@@ -36,7 +36,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import { parseXml } from "./xml-parser.js";
 import type { XmlElementNode, XmlNode } from "./xml-parser.js";
 import { buildRegistry, resolve, resolveFontFamily } from "./registry.js";
-import type { StyleRegistry } from "./registry.js";
+import type { PropertyBag, StyleRegistry } from "./registry.js";
 import { renderOdtHtml } from "../to-html/html-renderer.js";
 import { compareLengths } from "../../core/length.js";
 import type {
@@ -522,10 +522,7 @@ function bytesToBase64(bytes: Uint8Array): string {
  * Font family resolution follows ODF priority (§15.4.26–27):
  * fo:font-family wins; style:font-name is resolved through fontFaces.
  */
-function extractSpanStyle(
-  textProps: Map<string, string>,
-  registry: StyleRegistry,
-): SpanStyle | undefined {
+function extractSpanStyle(textProps: PropertyBag, registry: StyleRegistry): SpanStyle | undefined {
   const style: SpanStyle = {};
   let hasAny = false;
 
@@ -602,7 +599,7 @@ function extractSpanStyle(
  * both; fo:margin-top takes precedence when both are present.
  * Similarly fo:margin-bottom / fo:space-after → marginBottom.
  */
-function extractParagraphStyle(paragraphProps: Map<string, string>): ParagraphStyle | undefined {
+function extractParagraphStyle(paragraphProps: PropertyBag): ParagraphStyle | undefined {
   const style: ParagraphStyle = {};
   let hasAny = false;
 
@@ -704,7 +701,7 @@ function extractParagraphStyle(paragraphProps: Map<string, string>): ParagraphSt
  *
  * Returns undefined when no border is set on any side.
  */
-function expandBorder(cellProps: Map<string, string>): BorderStyle | undefined {
+function expandBorder(cellProps: PropertyBag): BorderStyle | undefined {
   const shorthand = cellProps.get("fo:border");
   const top = cellProps.get("fo:border-top") ?? shorthand;
   const bottom = cellProps.get("fo:border-bottom") ?? shorthand;
@@ -727,7 +724,7 @@ function expandBorder(cellProps: Map<string, string>): BorderStyle | undefined {
  * Returns undefined when no visual cell properties are present so
  * TableCellNode.cellStyle is absent entirely for unstyled cells.
  */
-function buildCellStyle(cellProps: Map<string, string>): CellStyle | undefined {
+function buildCellStyle(cellProps: PropertyBag): CellStyle | undefined {
   const style: CellStyle = {};
   let hasAny = false;
 

@@ -10,13 +10,20 @@
  * Exported for unit testing and consumed by parser.ts during body parsing.
  *
  * Key design points:
- *  - Automatic styles are looked up first; they override named styles of
- *    the same name (ODF spec §16.1).
- *  - Automatic styles may never be parents of other styles — the spec
- *    forbids it, so parent lookups always search the named map only.
+ *  - A reference is looked up among automatic styles first, then named
+ *    ones. The spec is silent on which of the two a name means when both
+ *    exist: T2 §19.502.2 says only that the names "should" differ. Open
+ *    question, outside this unit (T4: DS4-5).
+ *  - A parent is looked up among named (common) styles only: T2 §19.510,
+ *    "The parent style cannot be an automatic style and shall exist."
  *  - Default styles (style:default-style) provide the floor for any
- *    property not set by any style in the chain.
- *  - Resolved results are cached so each family:name pair is walked once.
+ *    property not set by any style in the chain (T2 §16.2, §16.4).
+ *  - Each style's resolved result is cached, so each style is walked and
+ *    merged once, whatever order the body uses them in (T4: DS4-4, DS4-14).
+ *  - A parent reference that closes a cycle is not followed for one style:
+ *    the cycle's member defined last. Every other member keeps its parent.
+ *    T2 §16.2 and §19.510 are silent on cycles. T4: DS4-10. T3: LibreOffice
+ *    Writer 26.8.3.1 does the same, tests/reader/fixtures/parent-cycle-*.
  *  - Font family resolution follows the ODF priority order: fo:font-family
  *    wins; if absent, style:font-name is resolved through the font-face map.
  *
@@ -25,6 +32,7 @@
  *    resolve style:wrap and other frame layout properties for images.
  */
 
+import { excerpt } from "../../core/index.js";
 import type { XmlElementNode } from "./xml-parser.js";
 
 // ============================================================
@@ -44,13 +52,23 @@ import type { XmlElementNode } from "./xml-parser.js";
  *                     style:table-row-properties, and
  *                     style:table-column-properties
  *  - graphicProps   — from style:graphic-properties (Tier 3)
+ *
+ * A bag answers one property at a time, nearest style first, as T2 §16.2
+ * determines a value. It holds no copy of its parents' properties: a copy
+ * would make every style hold every attribute above it, so a chain's cost
+ * would grow with its depth (T4: DS4-4, DS4-14).
  */
+export interface PropertyBag {
+  get(key: string): string | undefined;
+  has(key: string): boolean;
+}
+
 export interface ResolvedStyle {
-  textProps: Map<string, string>;
-  paragraphProps: Map<string, string>;
-  cellProps: Map<string, string>;
+  textProps: PropertyBag;
+  paragraphProps: PropertyBag;
+  cellProps: PropertyBag;
   /** Attributes from style:graphic-properties. Used to resolve style:wrap. */
-  graphicProps: Map<string, string>;
+  graphicProps: PropertyBag;
 }
 
 /**
@@ -71,6 +89,21 @@ export interface StyleRegistry {
   defaults: Map<string, RawStyle>;
   /** "family:name" → cached resolved result (populated lazily). */
   cache: Map<string, ResolvedStyle>;
+  /**
+   * Raw style → its resolved result, for every style a walk has passed.
+   * Keyed by the style itself, not its name: an automatic and a named style
+   * may share a "family:name" key (T2 §19.502.2), and a parent is always
+   * the named one (T2 §19.510).
+   */
+  resolved: Map<RawStyle, Layer>;
+  /** "family" → the family's floor: its default style, or nothing. */
+  floors: Map<string, Layer>;
+  /**
+   * One line per cycle resolve() met, naming the style not followed
+   * (T4: DS4-12, DS4-13). Internal: it is published when readOdt gets its
+   * warnings channel, a named pending exception to C-2 (DS4-12).
+   */
+  notes: string[];
 }
 
 // ============================================================
@@ -83,7 +116,12 @@ export interface StyleRegistry {
  */
 interface RawStyle {
   family: string;
-  /** style:parent-style-name — named styles only; absent on automatic styles. */
+  /** style:name, kept for the record of a cycle. Absent on default styles. */
+  name?: string;
+  /**
+   * style:parent-style-name, on automatic and named styles alike: both may
+   * name a parent, and the parent is always a named style (T2 §19.510).
+   */
   parentName?: string;
   /** style:display-name — human-readable label, preserved for consumers. */
   displayName?: string;
@@ -160,6 +198,7 @@ function collectRawStyle(
   family: string,
   parentName?: string,
   displayName?: string,
+  name?: string,
 ): RawStyle {
   const textProps = new Map<string, string>();
   const paragraphProps = new Map<string, string>();
@@ -188,7 +227,16 @@ function collectRawStyle(
     }
   }
 
-  return { family, parentName, displayName, textProps, paragraphProps, cellProps, graphicProps };
+  return {
+    family,
+    name,
+    parentName,
+    displayName,
+    textProps,
+    paragraphProps,
+    cellProps,
+    graphicProps,
+  };
 }
 
 // ============================================================
@@ -250,7 +298,7 @@ function scanStylesContainer(
 
       const parentName = child.attrs["style:parent-style-name"];
       const displayName = child.attrs["style:display-name"];
-      const raw = collectRawStyle(child, family, parentName, displayName);
+      const raw = collectRawStyle(child, family, parentName, displayName, name);
       const key = `${family}:${name}`;
 
       if (isAutomatic) {
@@ -294,6 +342,7 @@ export function buildRegistry(
   const automatic = new Map<string, RawStyle>();
   const defaults = new Map<string, RawStyle>();
   const cache = new Map<string, ResolvedStyle>();
+  const resolved = new Map<RawStyle, Layer>();
 
   if (stylesRoot) {
     const fontDecls = findChild(stylesRoot, "office:font-face-decls");
@@ -315,86 +364,255 @@ export function buildRegistry(
   const contentAutoEl = findChild(contentRoot, "office:automatic-styles");
   if (contentAutoEl) scanStylesContainer(contentAutoEl, true, named, automatic, defaults);
 
-  return { fontFaces, named, automatic, defaults, cache };
+  return { fontFaces, named, automatic, defaults, cache, resolved, floors: new Map(), notes: [] };
 }
 
 // ============================================================
 // Resolution
 // ============================================================
 
+type BagName = "textProps" | "paragraphProps" | "cellProps" | "graphicProps";
+const IS_LINE_HEIGHT: ReadonlySet<string> = new Set(LINE_HEIGHT_ATTRS);
+
+/**
+ * One style in a resolved chain: its own properties and the layer of its
+ * parent. The floor of a family is its default style (T2 §16.2, §16.4,
+ * §19.510), or a layer with no properties when the family has none.
+ * `memo` keeps, per bag, the answer to each property asked, so each style
+ * answers each property once whatever order the body asks in.
+ */
+interface Layer {
+  own: RawStyle | undefined;
+  parent: Layer | undefined;
+  memo: Record<BagName, Map<string, string | undefined>>;
+  /** The nearest layer that sets any line-height attribute (T4: D106-1). */
+  lineHeightFrom?: Layer | null;
+}
+
+function newLayer(own: RawStyle | undefined, parent: Layer | undefined): Layer {
+  return {
+    own,
+    parent,
+    memo: {
+      textProps: new Map(),
+      paragraphProps: new Map(),
+      cellProps: new Map(),
+      graphicProps: new Map(),
+    },
+  };
+}
+
+function floorOf(registry: StyleRegistry, family: string): Layer {
+  let floor = registry.floors.get(family);
+  if (!floor) {
+    floor = newLayer(registry.defaults.get(family), undefined);
+    registry.floors.set(family, floor);
+  }
+  return floor;
+}
+
+/**
+ * The nearest layer, the start included, whose own paragraph properties set
+ * any line-height attribute; null when none does. The three attributes are
+ * one setting: that layer supplies all three, and none is inherited past it
+ * (T4: D106-1; T3 basis: tests/reader/fixtures/line-height-*.odt).
+ */
+function lineHeightFrom(start: Layer): Layer | null {
+  const walked: Layer[] = [];
+  let found: Layer | null = null;
+  for (let l: Layer | undefined = start; l; l = l.parent) {
+    if (l.lineHeightFrom !== undefined) {
+      found = l.lineHeightFrom;
+      break;
+    }
+    walked.push(l);
+    if (l.own && LINE_HEIGHT_ATTRS.some((a) => l.own!.paragraphProps.has(a))) {
+      found = l;
+      break;
+    }
+  }
+  for (const l of walked) l.lineHeightFrom = found;
+  return found;
+}
+
+/**
+ * One property of one bag, nearest style first: the first layer whose own
+ * properties hold it supplies it (T2 §16.2: "If the formatting property is
+ * present in that style, its value is used", else the parent's, up to a
+ * style with no parent, then the default style). Each layer passed keeps
+ * the answer.
+ */
+function lookUp(start: Layer, bag: BagName, key: string): string | undefined {
+  if (bag === "paragraphProps" && IS_LINE_HEIGHT.has(key)) {
+    return lineHeightFrom(start)?.own?.paragraphProps.get(key);
+  }
+  const walked: Layer[] = [];
+  let value: string | undefined;
+  for (let l: Layer | undefined = start; l; l = l.parent) {
+    const memo = l.memo[bag];
+    if (memo.has(key)) {
+      value = memo.get(key);
+      break;
+    }
+    walked.push(l);
+    const own = l.own?.[bag];
+    if (own?.has(key)) {
+      value = own.get(key);
+      break;
+    }
+  }
+  for (const l of walked) l.memo[bag].set(key, value);
+  return value;
+}
+
+function view(layer: Layer): ResolvedStyle {
+  const bagView = (bag: BagName): PropertyBag => ({
+    get: (key) => lookUp(layer, bag, key),
+    has: (key) => lookUp(layer, bag, key) !== undefined,
+  });
+  return {
+    textProps: bagView("textProps"),
+    paragraphProps: bagView("paragraphProps"),
+    cellProps: bagView("cellProps"),
+    graphicProps: bagView("graphicProps"),
+  };
+}
+
+/**
+ * The record of one cycle of `count` styles, in DS4-13's words; `cut` is the
+ * style not followed. Document text goes through core's excerpt(), the
+ * repo's one limit on echoed text (T4: DS4-13, MR-4).
+ */
+function cycleNote(family: string, cut: RawStyle, count: number): string {
+  const who = `${family} style "${excerpt(cut.name ?? "")}"`;
+  if (count === 1) {
+    return `${who}: style:parent-style-name names the style itself — resolved with no parent`;
+  }
+  const others =
+    count === 2 ? "the other 1 keeps its parent" : `the other ${count - 1} keep their parents`;
+  return `${who}: style:parent-style-name "${excerpt(cut.parentName ?? "")}" closes a cycle of ${count} styles, and this style is defined last of them — not followed; ${others}`;
+}
+
+/**
+ * Each named style's position in the order scanStylesContainer met it: the
+ * insertion order of registry.named (styles.xml office:styles first, then
+ * content.xml office:styles). This is "defined last" in DS4-10. Built once per
+ * registry, the first time a cycle is met. A name defined twice keeps the
+ * first one's position (Map.set on an existing key): what the registry does
+ * today, left unchanged (T4: DS4-8, DS4-10).
+ */
+const ORDERS = new WeakMap<StyleRegistry, Map<RawStyle, number>>();
+function definitionOrder(registry: StyleRegistry): Map<RawStyle, number> {
+  let order = ORDERS.get(registry);
+  if (!order) {
+    order = new Map();
+    let i = 0;
+    for (const s of registry.named.values()) order.set(s, i++);
+    ORDERS.set(registry, order);
+  }
+  return order;
+}
+
 /**
  * Resolve a style name to its fully-computed property set.
  *
  * Resolution algorithm (child properties always win over parent):
- *  1. Start with default style for the family (the floor).
- *  2. Look up the style in automatic first, then named.
- *  3. Walk the parentName chain (named styles only — spec requirement).
- *     Build the chain from outermost ancestor to the requested style.
- *  4. Apply the chain in order: outermost first so child props overwrite.
- *     Exception: fo:line-height, style:line-height-at-least and
- *     style:line-spacing are one setting. The nearest style that sets any
- *     of them supplies all three, the default style being the chain's root
- *     (T4: D106-1; T2: §16.2, §16.4, §19.510).
+ *  1. Look up the style in automatic first, then named (see the header).
+ *  2. Walk the parentName chain nearest first, among named styles only
+ *     (T2 §19.510), and stop at the first of: a style already resolved, a
+ *     style with no parent (T2 §16.2), a parent name with no named style of
+ *     the family (unchanged, T4: DS4-8), or a style already on this walk.
+ *  3. A style already on this walk closes a cycle. T2 §16.2 and §19.510 say
+ *     nothing of cycles. The member defined last in the order the registry
+ *     met them resolves as a style with no parent: its own properties over
+ *     the family default (T2 §19.510). Every other member keeps the parent
+ *     it names. The cycle is recorded once (T4: DS4-10, DS4-12, DS4-13).
+ *  4. Link each style on the walk to its parent's layer, the family default
+ *     being the root (T2 §16.2, §16.4, §19.510). Each layer is kept, so a
+ *     later walk stops at it. A property is read from the layers when it is
+ *     asked for, nearest first (lookUp; T4: D106-1 for line height).
  *  5. Cache and return the result.
  *
- * Returns an empty ResolvedStyle (all empty Maps) if the style name is
- * not found in either map — callers may always safely access the Maps.
+ * A name not found in either map resolves to the family's default style
+ * (or to no properties when the family has none).
  *
  * @param registry - Registry produced by buildRegistry().
  * @param family   - ODF style family, e.g. "text", "paragraph", "graphic".
  * @param name     - The style:name value to resolve.
- * @returns Fully merged property Maps for this style.
+ * @returns The style's properties, one bag per property element group.
  */
 export function resolve(registry: StyleRegistry, family: string, name: string): ResolvedStyle {
   const cacheKey = `${family}:${name}`;
   const cached = registry.cache.get(cacheKey);
   if (cached) return cached;
 
-  // 1. Seed from the default style for this family (may be absent).
-  const defaultRaw = registry.defaults.get(family);
-  const result: ResolvedStyle = {
-    textProps: new Map(defaultRaw?.textProps),
-    paragraphProps: new Map(defaultRaw?.paragraphProps),
-    cellProps: new Map(defaultRaw?.cellProps),
-    graphicProps: new Map(defaultRaw?.graphicProps),
-  };
-
-  // 2. Find the starting style — automatic overrides named for same key.
-  const current: RawStyle | undefined =
+  // 1. Find the starting style.
+  const start: RawStyle | undefined =
     registry.automatic.get(cacheKey) ?? registry.named.get(cacheKey);
-
-  if (!current) {
-    // Style not found; cache the defaults-only result.
+  if (!start) {
+    const result = view(floorOf(registry, family));
     registry.cache.set(cacheKey, result);
     return result;
   }
 
-  // 3. Build the chain from outermost ancestor down to current.
-  //    Parent lookups are always in named only (ODF spec §16.1).
-  const chain: RawStyle[] = [];
-  let node: RawStyle | undefined = current;
+  // 2. Walk up, nearest first, keeping a record of the styles on this walk.
+  const path: RawStyle[] = [];
+  const onPath = new Map<RawStyle, number>();
+  let base: Layer | undefined;
+  let cycleAt = -1;
+  let node: RawStyle | undefined = start;
   while (node) {
-    chain.unshift(node); // prepend → chain[0] is outermost
+    const done = registry.resolved.get(node);
+    if (done) {
+      base = done;
+      break;
+    }
+    const at = onPath.get(node);
+    if (at !== undefined) {
+      cycleAt = at;
+      break;
+    }
+    onPath.set(node, path.length);
+    path.push(node);
     const parentName = node.parentName;
     if (!parentName) break;
     node = registry.named.get(`${family}:${parentName}`);
   }
 
-  // 4. Apply chain: outermost first so child properties overwrite.
-  //    The line-height attributes are one setting: a style that sets any of
-  //    them first clears all three, so none is inherited past it.
-  //    T4: D106-1 (T3 basis: tests/reader/fixtures/line-height-*.odt).
-  for (const raw of chain) {
-    for (const [k, v] of raw.textProps) result.textProps.set(k, v);
-    if (LINE_HEIGHT_ATTRS.some((a) => raw.paragraphProps.has(a))) {
-      for (const a of LINE_HEIGHT_ATTRS) result.paragraphProps.delete(a);
+  // 3. A cycle: path[cycleAt..] are its styles. The one defined last in the registry's order gets no
+  //    parent; every other keeps the parent it names. T2 §16.2 and §19.510 are silent on cycles.
+  //    T4: DS4-10. T3: LibreOffice Writer 26.8.3.1 drops the same link
+  //    (tests/reader/fixtures/parent-cycle-*-libreoffice.fodt).
+  let end = path.length;
+  if (cycleAt >= 0) {
+    const floor = floorOf(registry, family);
+    const order = definitionOrder(registry);
+    let cut = cycleAt;
+    for (let i = cycleAt + 1; i < path.length; i++)
+      if (order.get(path[i])! > order.get(path[cut])!) cut = i;
+    // path[i] names path[i + 1], and the last names path[cycleAt]. Built back from the cut style,
+    // each layer is the parent of the next one built.
+    const size = path.length - cycleAt;
+    let parent = floor;
+    for (let k = 0; k < size; k++) {
+      const i = cut - k >= cycleAt ? cut - k : cut - k + size;
+      parent = newLayer(path[i], parent);
+      registry.resolved.set(path[i], parent);
     }
-    for (const [k, v] of raw.paragraphProps) result.paragraphProps.set(k, v);
-    for (const [k, v] of raw.cellProps) result.cellProps.set(k, v);
-    for (const [k, v] of raw.graphicProps) result.graphicProps.set(k, v);
+    registry.notes.push(cycleNote(family, path[cut], size));
+    base = registry.resolved.get(path[cycleAt]);
+    end = cycleAt;
+  }
+
+  // 4. Back from the far end to the start, each linked to its parent.
+  let parent = base ?? floorOf(registry, family);
+  for (let i = end - 1; i >= 0; i--) {
+    parent = newLayer(path[i], parent);
+    registry.resolved.set(path[i], parent);
   }
 
   // 5. Cache and return.
+  const result = view(registry.resolved.get(start) as Layer);
   registry.cache.set(cacheKey, result);
   return result;
 }
@@ -419,7 +637,7 @@ export function resolve(registry: StyleRegistry, family: string, name: string): 
  * @returns CSS font-family string, or undefined if not set.
  */
 export function resolveFontFamily(
-  textProps: Map<string, string>,
+  textProps: PropertyBag,
   fontFaces: Map<string, string>,
 ): string | undefined {
   const direct = textProps.get("fo:font-family");

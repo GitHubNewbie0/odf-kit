@@ -78,21 +78,23 @@ Each index entry records:
 
 ## Fixture index
 
-| File                                               | Producer                                                                | Contents                                                                                                                                                                                     | Type       |
-| -------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| `alignment-ltr.odt`                                | LibreOffice Writer 26.2.5.2 (x86_64)                                    | Three paragraphs, left / centre / right aligned, default direction.                                                                                                                          | regression |
-| `alignment-rtl.odt`                                | LibreOffice Writer 26.2.5.2 (x86_64)                                    | Four right-to-left paragraphs (one intentionally blank): default alignment, blank, explicit right, explicit left.                                                                            | regression |
-| `xss-attr-breakout-ghsa3cgg.odt`                   | Reporter's Python `zipfile` script — **not an office suite**            | **LIVE XSS PAYLOAD — never upload to the online validator.** A `fo:color` value carrying a `"`, which broke out of `style="…"` into an `onmouseover` handler. GHSA-3cgg-c5pp-57h6.           | smoke      |
-| `xss-markup-injection-ghsa3cgg.odt`                | Reporter's Python `zipfile` script — **not an office suite**            | **LIVE XSS PAYLOAD — never upload to the online validator.** Same breakout, injecting `<img src=x onerror=…>` as a sibling element. GHSA-3cgg-c5pp-57h6.                                     | smoke      |
-| `xss-markup-injection-ghsa3cgg.ods`                | Reporter's Python `zipfile` script — **not an office suite**            | **LIVE XSS PAYLOAD — never upload to the online validator.** The markup-injection payload through the ODS renderer's cell style attribute. GHSA-3cgg-c5pp-57h6.                              | smoke      |
-| `text-box-frame-libreoffice.odt`                   | LibreOffice Writer 26.2.5.2 (x86_64)                                    | One paragraph-anchored `draw:frame` wrapping a `draw:text-box`. The #94 defect case, from the producer that actually emits it.                                                               | regression |
-| `text-box-custom-shape-docx-roundtrip.odt`         | LibreOffice Writer 26.2.5.2 (x86_64), via its own `.docx` filter        | The same text box after a round trip through `.docx`, which LibreOffice brings back as `draw:custom-shape`, not `draw:frame`. Guards the path that already worked.                           | regression |
-| `text-box-custom-shape-docx-roundtrip-source.docx` | LibreOffice Writer 26.2.5.2 (x86_64), Save As → _Word 2010–365 (.docx)_ | The recorded input to the row above's recipe. **Backs no assertions; nothing reads it.** Committed because the recipe's output depends on the LibreOffice version that ran it.               | provenance |
-| `frame-embedded-object-then-image-libreoffice.odt` | LibreOffice Writer **26.8.0.3** (x86_64)                                | One `draw:frame` holding **two** content children in document order: `draw:object` (an embedded spreadsheet) then its replacement `draw:image`. The T3 evidence for §10.4.1's ordering rule. | regression |
-| `empty-cells-libreoffice.ods`                      | LibreOffice Calc **26.8.0.3** (x86_64)                                  | One sheet: an empty row, a data row, and a row ending in empty cells. T3 evidence that LibreOffice writes empty cells with no `office:value-type`. **No test reads it yet.**                 | regression |
-| `line-height-test.odt`                             | LibreOffice Writer **26.8.1.1** (x86_64)                                | Named styles pairing an inherited `fo:line-height` or `style:line-height-at-least` with a different line-height attribute on the child. T3 basis of D106-1 (#106).                           | regression |
-| `line-height-inherit-2.odt`                        | LibreOffice Writer **26.8.2.2** (x86_64)                                | At-least and line-spacing, each inherited under a child that sets the other. T3 basis of D106-1 (#106).                                                                                      | regression |
-| `line-height-inherit-3.odt`                        | LibreOffice Writer **26.8.2.2** (x86_64)                                | An inherited `style:line-spacing` under a child `fo:line-height` percent, and under a child `fo:line-height` length. T3 basis of D106-1 (#106).                                              | regression |
+| File                                                                | Producer                                                                | Contents                                                                                                                                                                                     | Type       |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `alignment-ltr.odt`                                                 | LibreOffice Writer 26.2.5.2 (x86_64)                                    | Three paragraphs, left / centre / right aligned, default direction.                                                                                                                          | regression |
+| `alignment-rtl.odt`                                                 | LibreOffice Writer 26.2.5.2 (x86_64)                                    | Four right-to-left paragraphs (one intentionally blank): default alignment, blank, explicit right, explicit left.                                                                            | regression |
+| `xss-attr-breakout-ghsa3cgg.odt`                                    | Reporter's Python `zipfile` script — **not an office suite**            | **LIVE XSS PAYLOAD — never upload to the online validator.** A `fo:color` value carrying a `"`, which broke out of `style="…"` into an `onmouseover` handler. GHSA-3cgg-c5pp-57h6.           | smoke      |
+| `xss-markup-injection-ghsa3cgg.odt`                                 | Reporter's Python `zipfile` script — **not an office suite**            | **LIVE XSS PAYLOAD — never upload to the online validator.** Same breakout, injecting `<img src=x onerror=…>` as a sibling element. GHSA-3cgg-c5pp-57h6.                                     | smoke      |
+| `xss-markup-injection-ghsa3cgg.ods`                                 | Reporter's Python `zipfile` script — **not an office suite**            | **LIVE XSS PAYLOAD — never upload to the online validator.** The markup-injection payload through the ODS renderer's cell style attribute. GHSA-3cgg-c5pp-57h6.                              | smoke      |
+| `text-box-frame-libreoffice.odt`                                    | LibreOffice Writer 26.2.5.2 (x86_64)                                    | One paragraph-anchored `draw:frame` wrapping a `draw:text-box`. The #94 defect case, from the producer that actually emits it.                                                               | regression |
+| `text-box-custom-shape-docx-roundtrip.odt`                          | LibreOffice Writer 26.2.5.2 (x86_64), via its own `.docx` filter        | The same text box after a round trip through `.docx`, which LibreOffice brings back as `draw:custom-shape`, not `draw:frame`. Guards the path that already worked.                           | regression |
+| `text-box-custom-shape-docx-roundtrip-source.docx`                  | LibreOffice Writer 26.2.5.2 (x86_64), Save As → _Word 2010–365 (.docx)_ | The recorded input to the row above's recipe. **Backs no assertions; nothing reads it.** Committed because the recipe's output depends on the LibreOffice version that ran it.               | provenance |
+| `frame-embedded-object-then-image-libreoffice.odt`                  | LibreOffice Writer **26.8.0.3** (x86_64)                                | One `draw:frame` holding **two** content children in document order: `draw:object` (an embedded spreadsheet) then its replacement `draw:image`. The T3 evidence for §10.4.1's ordering rule. | regression |
+| `empty-cells-libreoffice.ods`                                       | LibreOffice Calc **26.8.0.3** (x86_64)                                  | One sheet: an empty row, a data row, and a row ending in empty cells. T3 evidence that LibreOffice writes empty cells with no `office:value-type`. **No test reads it yet.**                 | regression |
+| `line-height-test.odt`                                              | LibreOffice Writer **26.8.1.1** (x86_64)                                | Named styles pairing an inherited `fo:line-height` or `style:line-height-at-least` with a different line-height attribute on the child. T3 basis of D106-1 (#106).                           | regression |
+| `line-height-inherit-2.odt`                                         | LibreOffice Writer **26.8.2.2** (x86_64)                                | At-least and line-spacing, each inherited under a child that sets the other. T3 basis of D106-1 (#106).                                                                                      | regression |
+| `line-height-inherit-3.odt`                                         | LibreOffice Writer **26.8.2.2** (x86_64)                                | An inherited `style:line-spacing` under a child `fo:line-height` percent, and under a child `fo:line-height` length. T3 basis of D106-1 (#106).                                              | regression |
+| `parent-cycle-<family>-<shape>-<order>.odt` (15 files)              | Script-built — **not an office suite**                                  | Four common styles whose `style:parent-style-name` references form a cycle, or lead into one. The inputs of the pairs below.                                                                 | regression |
+| `parent-cycle-<family>-<shape>-<order>-libreoffice.fodt` (15 files) | LibreOffice Writer **26.8.3.1** (x86_64), headless                      | LibreOffice's output of the input of the same name. T3 basis of DS4-10.                                                                                                                      | regression |
 
 **`alignment-ltr.odt`**
 
@@ -348,6 +350,36 @@ Line gaps were measured on 2026-11-13 from each file's own `writer_pdf_Export`, 
 - **Provenance:** authored 2026-11-13 by Scott, in LibreOffice Writer 26.8.2.2 on Windows, for the line-height unit, to measure the inheritance pairings `line-height-test.odt` does not show (canon D106-1). Copied byte-identical from `C:\dev\odf-kit-scratch\issue-106\input\`; SHA-256 `449b24fcc7b37da8404717d9036a5aab92e8ee87f78c83e592a3db5e6a166414`, 20,432 bytes, verified identical to the source after copying and equal to canon D106-1. Inspected by unzipping a copy: never opened in an editor.
 
 - **Type:** regression
+
+**The parent-cycle pairs** — 15 inputs `parent-cycle-<family>-<shape>-<order>.odt` and LibreOffice's 15 outputs of them, `parent-cycle-<family>-<shape>-<order>-libreoffice.fodt`
+
+What the pairs are evidence of, together. ODF 1.4 Part 3 §16.2 and §19.510 say how a style inherits from its parent and that the parent "shall exist"; they say nothing about `style:parent-style-name` references that form a cycle. These files are LibreOffice Writer's answer: in each cycle it drops the link of the member defined last and keeps every other link. That is the T3 basis of DS4-10. The test reads only the outputs' `style:parent-style-name` attributes (DS4-22): LibreOffice writes lengths again in its own form (`0.11in` becomes `0.1098in`) and adds attributes of its own, so properties are not compared.
+
+- **Families** (`<family>`): `paragraph`, `text`, `graphic`. Style names carry the family's prefix: `PA` to `PD`, `TA` to `TD`, `GA` to `GD`.
+
+- **Shapes** (`<shape>-<order>`; the order is that of the `style:style` elements in `office:styles`). Every `style:parent-style-name`, before and after, the same in all three families:
+
+  | Shape and definition order | Input links        | LibreOffice's output links | Link dropped |
+  | -------------------------- | ------------------ | -------------------------- | ------------ |
+  | `ring4-abcd`               | A→B, B→C, C→D, D→A | A→B, B→C, C→D, D none      | D            |
+  | `ring4-dcba`               | D→A, C→D, B→C, A→B | D→A, C→D, B→C, A none      | A            |
+  | `ring4-cadb`               | C→D, A→B, D→A, B→C | C→D, A→B, D→A, B none      | B            |
+  | `lead-in-abcd`             | A→B, B→C, C→D, D→C | A→B, B→C, C→D, D none      | D            |
+  | `lead-in-dcab`             | D→C, C→D, A→B, B→C | D→C, C none, A→B, B→C      | C            |
+
+- **Inputs.** Script-built, **not an office suite**: no editor lets a user make a cycle, because LibreOffice refuses one in its own model. Each `styles.xml` holds the four common styles in `office:styles`, each setting one attribute that no other style in the file sets, and an empty `office:master-styles`; `content.xml` uses each style once (a paragraph, a span or a frame). `meta:generator` is intact and says so: it names the script that built them and calls the file a synthetic input, hand-built. The script is not in this repository.
+
+- **Outputs.** Written by LibreOffice Writer 26.8.3.1 (x86_64), Windows, headless, one process per file. `meta:generator` intact in all 15: `LibreOffice/26.8.3.1$Windows_X86_64 LibreOffice_project/861effc5289d539f15c4c18d1ba8579ffd78728b`. Command, per file:
+
+  ```
+  soffice.exe --headless --norestore --nologo --nodefault --nolockcheck -env:UserInstallation=<profile> --convert-to fodt --outdir <out> <input .odt>
+  ```
+
+  Kept as `.fodt`, as LibreOffice wrote them, and not made again as `.odt` (DS4-22).
+
+- **Provenance:** inputs built and outputs written 2026-12-28 for the parent-style cycle unit. Copied byte-identical into this folder and renamed to the kebab-case convention on commit (`ring4-ABCD` → `ring4-abcd`, `leadin` → `lead-in`, and the outputs given the `-libreoffice` suffix); the SHA-256 of every copy was verified equal to its source after copying. Inspected by unzipping a copy and by reading the text: never opened in an editor.
+
+- **Type:** regression. `tests/reader/registry-cycles.test.ts` reads every pair.
 
 ## Adding a fixture — quick checklist
 

@@ -924,7 +924,10 @@ describe("buildRegistry Tier 3 — graphicProps", () => {
 
     const registry = buildRegistry(root);
     const resolved = resolve(registry, "text", "T1");
-    expect(resolved.graphicProps.size).toBe(0);
+    // T4: DS4-14 — a resolved style answers per property and is not a Map, so
+    // this asks the key the reader reads from graphicProps instead of a size.
+    expect(resolved.graphicProps.has("style:wrap")).toBe(false);
+    expect(resolved.graphicProps.get("style:wrap")).toBeUndefined();
   });
 
   test("graphicProps is inherited through style chain", async () => {
