@@ -351,12 +351,20 @@ function resolveHeadingLevel(para: DocxParagraph, ctx: ConversionContext): numbe
     return para.headingLevel;
   }
 
-  // 3. Style chain — check each style in basedOn chain for heading level
+  // 3. Style chain — check each style in basedOn chain for heading level.
+  //    ECMA-376 Part 1 §17.7.1 traces basedOn back to a style with no basedOn
+  //    and is silent on a chain that never reaches one. The walk stops at the
+  //    first style id it has already met, as getStyleChain does, so both walks
+  //    of one call see the same chain (T4: DS4-2, DS4-11).
   if (para.styleId) {
-    let entry = ctx.doc.styles.get(para.styleId);
-    while (entry) {
+    const visited = new Set<string>();
+    let id: string | null = para.styleId;
+    while (id && !visited.has(id)) {
+      visited.add(id);
+      const entry = ctx.doc.styles.get(id);
+      if (!entry) break;
       if (entry.headingLevel !== null) return entry.headingLevel;
-      entry = entry.basedOn ? (ctx.doc.styles.get(entry.basedOn) ?? undefined) : undefined;
+      id = entry.basedOn;
     }
   }
 

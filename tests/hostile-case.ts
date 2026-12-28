@@ -39,8 +39,14 @@ const HEAP_LIMIT_MB = 512;
  */
 export const HOSTILE_TIMEOUT_MS = 3 * KILL_AFTER_MS;
 
-/** A module a probe uses: its path under `src/` without extension, and the in-process module. */
+/**
+ * A module a probe uses: its path under `src/` without extension, or
+ * `package:<name>` for a dependency the child imports by name; and the
+ * in-process module.
+ */
 export type ModuleRef = readonly [path: string, inProcess: unknown];
+
+const PACKAGE = "package:";
 
 export interface HostileCase {
   /** Names the case in a failure message. */
@@ -86,7 +92,7 @@ let text = "";
 for await (const chunk of process.stdin) text += chunk;
 const spec = JSON.parse(text);
 const mods = {};
-for (const [key, file] of Object.entries(spec.modules)) mods[key] = await import(pathToFileURL(file).href);
+for (const [key, m] of Object.entries(spec.modules)) mods[key] = await import(m.package ?? pathToFileURL(m.file).href);
 const probe = (0, eval)("(" + spec.probe + ")");
 process.stdout.write(JSON.stringify(await probe(mods, spec.input)));
 `;
@@ -136,8 +142,12 @@ export async function runHostile(c: HostileCase): Promise<void> {
     );
   }
 
-  const modules: Record<string, string> = {};
-  for (const [key, [path]] of Object.entries(c.modules)) modules[key] = join(DIST, `${path}.js`);
+  const modules: Record<string, { file: string } | { package: string }> = {};
+  for (const [key, [path]] of Object.entries(c.modules)) {
+    modules[key] = path.startsWith(PACKAGE)
+      ? { package: path.slice(PACKAGE.length) }
+      : { file: join(DIST, `${path}.js`) };
+  }
   const r = await runChild(JSON.stringify({ modules, probe: c.probe, input: c.input ?? null }));
   if (r.killed) {
     throw new Error(
