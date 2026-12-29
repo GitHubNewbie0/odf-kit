@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-29
+
+### Security
+
+- **A style that is its own parent, or a ring of styles that lead back to one another, no longer keeps `readOdt`, `odtToHtml`, `odtToMarkdown`, `odtToTypst` or `docxToOdt` from returning.** The ODT reader followed `style:parent-style-name`, and `docxToOdt` followed `w:basedOn` when it looked for a paragraph's heading level, without a record of the styles already visited. A crafted file of under 400 bytes, in which a style named itself or a second style that named it back, kept the call running until the process was killed. The work is synchronous, so a timer in the same process never fired and a `try`/`catch` around the call never got control. All six style families that the ODT reader resolves were affected (paragraph, text, table-cell, table-row, table-column and graphic), with default options. Both walks now keep that record.
+  - In an `.odt`, the style of a cycle that is defined last in the document does not follow its parent: it resolves with its own properties over the family's default style. Every other style of the cycle keeps the parent it names, so a cycle of four styles keeps three of its links. A style that names itself resolves with no parent. ODF 1.4 does not say what a cycle means. Which link is dropped follows what LibreOffice Writer 26.8.3.1 does with the same files for paragraph, text and graphic styles, and the tests hold those files in pairs. The caller is not told that a cycle was found.
+  - In a `.docx`, the heading-level walk stops at the first style it has already met, as the walk that collects a paragraph's properties has done since 0.10.0. No warning is added.
+
+  Reported by F1Security Team HLML (@HLMLSAMDO), with a reproduction and a suggested fix. Affected: `readOdt` and `odtToHtml` from 0.6.0, `odtToTypst` from 0.8.0, `docxToOdt` from 0.10.0, and `odtToMarkdown` from 0.11.0.
+
+- **A long chain of parent styles in an `.odt` no longer costs time that grows with the square of its length, and no longer runs out of memory.** With 0.15.0, a 102 KB `.odt` with 9,000 styles, each the parent of the next and each used by one paragraph, took about 42 seconds to read. A 125 KB file of the same shape, in which each style also set an attribute of its own, ended the process with heap out of memory under a 512 MB heap. Each resolved style held a copy of every property it inherits, and each style walked its whole chain again. A resolved style now looks a property up along its chain when it is asked, and remembers the answer. With 0.15.1 both files read in about 0.2 seconds, and the same shapes with 27,000 styles in about 0.5 seconds. No limit on chain length is added, and a document with no cycle resolves exactly as before. The report above also measured the slow chains; the out-of-memory case was found in our own review.
+
+  Not covered by this fix: `docxToOdt` is still slow on a long `w:basedOn` chain with no cycle. A 93 KB `.docx` with 9,000 styles, each based on the next and each used by one paragraph, takes about 19 seconds to convert. That waits for a rework of how `docxToOdt` reads styles. A service that converts documents it does not trust should run the conversion under a limit of time and memory.
+
+### Internal
+
+- Tests of hostile input now run first in a child process on the built `dist/`, with a kill timer and a heap limit, so a regression fails the test and does not hang the run. `npm test` therefore needs a current `npm run build`; a hostile test says so at once when `dist/` is missing or older than `src/`.
+
 ## [0.15.0] - 2026-12-02
 
 ### Security
@@ -679,7 +697,8 @@ Initial release. Complete ODT generation support.
 - Tables, page layout, headers/footers, page breaks, lists, tab stops.
 - Method chaining. Full TypeScript types. ESM-only, Node.js 22+. 102 tests.
 
-[Unreleased]: https://github.com/GitHubNewbie0/odf-kit/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/GitHubNewbie0/odf-kit/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/GitHubNewbie0/odf-kit/releases/tag/v0.15.1
 [0.15.0]: https://github.com/GitHubNewbie0/odf-kit/releases/tag/v0.15.0
 [0.14.6]: https://github.com/GitHubNewbie0/odf-kit/releases/tag/v0.14.6
 [0.14.5]: https://github.com/GitHubNewbie0/odf-kit/releases/tag/v0.14.5
