@@ -41,9 +41,11 @@ import type { XmlElementNode } from "./xml-parser.js";
 
 /**
  * Fully resolved property set for a style after inheritance chain
- * application. Each Map holds raw ODF attribute key → value strings
- * exactly as they appear in the XML; conversion to CSS units is the
- * responsibility of the renderer, not the registry.
+ * application. Each bag is a PropertyBag: it answers `get` and `has` for
+ * one property at a time, with the raw ODF attribute value string exactly
+ * as it appears in the XML, and holds no copy of the parents' properties
+ * (T4: DS4-14); conversion to CSS units is the responsibility of the
+ * renderer, not the registry.
  *
  * Four bags mirror ODF's own property grouping:
  *  - textProps      — from style:text-properties
@@ -632,7 +634,9 @@ export function resolve(registry: StyleRegistry, family: string, name: string): 
  * Returns undefined if neither attribute is present or if style:font-name
  * does not resolve to a known font face.
  *
- * @param textProps - The resolved textProps Map for a style.
+ * @param textProps - The resolved textProps PropertyBag for a style: it
+ *   answers `get` and `has` one property at a time and holds no copy of the
+ *   parents' properties (T4: DS4-14).
  * @param fontFaces - The registry's fontFaces map.
  * @returns CSS font-family string, or undefined if not set.
  */

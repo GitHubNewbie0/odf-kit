@@ -751,9 +751,10 @@ const PARSER_KEYS: [Bag, string][] = [
 /**
  * Counts `Map.prototype.get`, `has` and `set` calls while every style of a
  * chain of n, then of 2n, is resolved and asked each key (`has`, then
- * `get`). The chain: S0 → S1 → … → S(n−1), each setting `fo:color`;
- * "distinct" also gives each style an attribute no other sets; "ring" makes
- * S(n−1) name S0. Returns whether each count at 2n is below 3 times the count
+ * `get`). The chain: each style names the next as its parent, from the
+ * first to the last of the n, each setting `fo:color`; "distinct" also gives
+ * each style an attribute no other sets; "ring" makes the last style name
+ * the first. Returns whether each count at 2n is below 3 times the count
  * at n, and the number of records at n and at 2n (DS4-17).
  */
 const COST_PROBE = String.raw`async ({ registry }, input) => {
@@ -819,20 +820,20 @@ describe("resolve() — cost in proportion to the chain's length (DS4-4, DS4-14,
     });
 
   test(
-    "C-1 a chain whose styles share one key: map reads and writes at 2n are below 3 times those at n (DS4-17; DS4-4)",
-    () => cost("C-1", "chain", 0),
+    "COST-1 a chain whose styles share one key: map reads and writes at 2n are below 3 times those at n (DS4-17; DS4-4)",
+    () => cost("COST-1", "chain", 0),
     HOSTILE_TIMEOUT_MS,
   );
 
   test(
-    "C-2 a chain whose styles each set an attribute no other sets: the same ratio, under a 512 MB heap (DS4-17; DS4-14)",
-    () => cost("C-2", "distinct", 0),
+    "COST-2 a chain whose styles each set an attribute no other sets: the same ratio, under a 512 MB heap (DS4-17; DS4-14)",
+    () => cost("COST-2", "distinct", 0),
     HOSTILE_TIMEOUT_MS,
   );
 
   test(
-    "C-3 a ring: the same ratio, and one record at each size (DS4-17; DS4-10, DS4-13)",
-    () => cost("C-3", "ring", 1),
+    "COST-3 a ring: the same ratio, and one record at each size (DS4-17; DS4-10, DS4-13)",
+    () => cost("COST-3", "ring", 1),
     HOSTILE_TIMEOUT_MS,
   );
 });

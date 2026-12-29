@@ -101,6 +101,9 @@ interface GCase {
   shuffleSeed: number;
 }
 
+// T4: DS4-24 — the generator sizes stand as ruled: up to 6 common styles, four
+// automatic names, key counts of 2, 3 and 1, and parent weights 2:1:1:6:1. No
+// authority fixes them.
 const value = fc.constantFrom("v0", "v1", "v2");
 const propsArb: fc.Arbitrary<Props> = fc.record({
   textProps: fc.dictionary(fc.constantFrom(...KEYS.textProps), value, { maxKeys: 2 }),
@@ -274,7 +277,8 @@ const PROBE = String.raw`async ({ registry, xml }, input) =>
 test(
   "P-1 every get and has equals the oracle's: §16.2 per property, the cycle rule of DS4-10 and D106-1's rule (ODF 1.4 Part 3 §16.2, §19.510)",
   () => {
-    // 200 generated registries, each asked every key of every style.
+    // 200 generated registries, each asked every key of every style. The run
+    // count stands as ruled (T4: DS4-24).
     const generated = fc.sample(caseArb, { seed, numRuns: 200 });
     return runHostile({
       name: "P-1",

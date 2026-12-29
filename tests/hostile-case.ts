@@ -29,7 +29,11 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SRC = join(ROOT, "src");
 const DIST = join(ROOT, "dist");
 
-/** T4: DS4-19 — the kill timer and heap limit the construction audit ran its cases with. */
+/**
+ * T4: DS4-24 — the values: a 10 s kill timer, a 512 MB heap limit, and a
+ * 30 s Jest timeout (`HOSTILE_TIMEOUT_MS`). No authority fixes them.
+ * T4: DS4-19, DS4-23 — what the helper does with them.
+ */
 const KILL_AFTER_MS = 10_000;
 const HEAP_LIMIT_MB = 512;
 
