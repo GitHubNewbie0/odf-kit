@@ -42,8 +42,8 @@ PUBLISH METADATA
 [ ] 11c. Backup pushes current again (git push backup main --follow-tags, both repos)
 
 SECURITY RELEASE ONLY
-[ ] 12. Request a CVE when the CVE program's rules make it appropriate — AFTER the fix is live on npm (for our own finding, create the draft first)
-[ ] 13. Publish the advisory: at once if no CVE was requested; otherwise once the CVE is assigned, or when step 12's 5-working-day deadline passes
+[ ] 12. Prepare the advisory draft and post the one reply to the reporter — AFTER the fix is live on npm (for our own finding, create the draft first)
+[ ] 13. Publish the advisory, read it back, THEN request a CVE when the CVE program's rules make it appropriate
 [ ] 13b. Add the published advisory ID to the GitHub release body
 ```
 
@@ -450,7 +450,7 @@ Observed on v0.14.3: the backup sat at the pre-release commit until an unrelated
 push happened to carry it forward. Nothing errors when this is skipped, which is
 why it needs a line of its own rather than trusting memory.
 
-## 12. Request a CVE when the CVE program's rules make it appropriate _(security releases only — AFTER step 9)_
+## 12. Prepare the advisory and post the reply _(security releases only — AFTER step 9)_
 
 Only applies when the release fixes a vulnerability, whether it was reported or
 found by our own review.
@@ -468,34 +468,30 @@ Once `npm view odf-kit version` shows the new version:
    release's own rulings set.
 2. Set **Patched versions** to the version just published.
 3. Apply any draft-advisory edits the release's own plan rules (e.g. severity,
-   scope wording) before requesting the CVE.
-4. Request a CVE when the CVE program's rules make it appropriate (SECURITY.md,
-   "CVEs"): a real vulnerability, in a version that was released, that is or
-   will be publicly disclosed, and that has no CVE ID yet. Severity does not
-   enter. It is not appropriate for a defect in a version that was never
-   released, for a duplicate, or for what SECURITY.md puts out of scope; then go
-   to step 13 and publish now. Otherwise request it once.
-   GitHub acts as a CNA and reviews the request
-   usually within 72 hours (GitHub Docs, "Repository security advisories"); the
-   review **publishes nothing** — the ID stays reserved until you publish.
-   If no CVE ID is reserved within 5 working days of the request, go to step 13
-   and publish anyway. The request is not followed up (SECURITY.md, "CVEs").
+   scope wording).
+4. Post the one reply to the reporter (SECURITY.md, "Replies") as a comment on
+   the draft. It must be posted **before** step 13: GitHub closes an advisory's
+   comments when it is published, on the page and through the API. An issue
+   found by our own review has no reporter and no reply.
 
-Three separate actions, none of which discloses anything on its own: creating
-the draft, requesting the CVE, and publishing. A draft is visible only to the
+Do not request a CVE here. That comes after publication, in step 13.
+
+Nothing in this step discloses anything. A draft is visible only to the
 maintainer and anyone credited or added to it, and appears in no public
-repository view.
+repository view. Publishing, in step 13, is the disclosure.
 
 Also offer the patch to the reporter for testing if they offered — their
 confirmation is worth more than your own, and it costs nothing now that the fix
 is public anyway.
 
-## 13. Publish the advisory _(security releases only — at once if no CVE was requested; otherwise after the CVE lands, or when step 12's 5-working-day deadline passes)_
+## 13. Publish the advisory, then request the CVE _(security releases only — straight after step 12)_
 
-If no CVE was requested, publish the advisory now. Otherwise publish it once
-the CVE is assigned, or when step 12's 5-working-day deadline passes.
+Publish the advisory now. Nothing waits on a CVE.
 
 - Confirm **Patched versions** is set and correct.
+- Confirm **Affected versions** ends `< X.Y.Z`, not `<= X.Y.Z`: the version
+  just published is the fix.
+- Confirm the reply to the reporter is posted (step 12, item 4).
 - Credit the reporter unless they asked otherwise — SECURITY.md promises this.
 - Publishing is **irreversible**.
 
@@ -509,6 +505,19 @@ Then read the advisory back (read-only):
 
 It should show `state` as `published` and the fields as intended. If it doesn't,
 stop.
+
+Then request a CVE on the published advisory when the CVE program's rules make
+it appropriate (SECURITY.md, "CVEs"): a real vulnerability, in a version that
+was released, that is or will be publicly disclosed, and that has no CVE ID
+yet. Severity does not enter. It is not appropriate for a defect in a version
+that was never released, for a duplicate, or for what SECURITY.md puts out of
+scope. Request it once. GitHub acts as a CNA and reviews the request usually
+within 72 hours (GitHub Docs, "Repository security advisories"). The request is
+not followed up (SECURITY.md, "CVEs").
+
+The request comes after publication, never before. A CVE requested on a draft
+(GHSA-hc3h-8mjv-fqxg, on 2026-10-20) still had none assigned on 2026-12-21, and
+GitHub takes only one request per advisory.
 
 **One advisory per release.** If several are in flight, each publishes with the
 release that fixes it — never ahead of its own fix, and never bundled with an
