@@ -58,7 +58,7 @@ Same lesson both times: **a fixture that didn't come from a real producer can pa
 
 5. **Optional legibility companion.** For structurally interesting fixtures, you may commit the extracted `content.xml` alongside as `\<name\>.content.xml` so the structure is readable in a diff without unzipping. The `.odt` remains the source of truth the test reads; the companion is documentation only.
 
-**Exception: a script-built hostile input.** A hostile input built by a script, which no office suite can write, is exempt from rule 2 and from the rule below that every fixture can be reproduced from scratch: it is kept as bytes, with its sha256, and is marked script-built in the index.
+**Exception: a script-built hostile input.** A hostile input built by a script, which no office suite can write, is exempt from rule 2 and from the rule below that every fixture can be reproduced from scratch: it is kept as bytes and is marked script-built in the index.
 
 ## Provenance & regeneration
 
