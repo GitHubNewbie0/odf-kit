@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **White space in paragraph content is now written so that ODF consumers keep it (#107).** `OdtDocument`, `OdsDocument` and the converters built on them wrote spaces, tabs and line feeds inside text runs as raw characters, and `content.xml` put pretty-printing line breaks between the inline children of a `<text:p>` or `<text:h>` with more than one child. Conforming consumers collapse such white space, so repeated spaces, tabs and line feeds became single spaces, leading indentation (for example in code blocks from `markdownToOdt` or `htmlToOdt`) was dropped, and `H<sub>2</sub>O` was read as `H 2 O`. Leading spaces, trailing spaces and runs of two or more spaces are now written as `<text:s>`/`<text:s text:c="n"/>`, tabs as `<text:tab/>` and line feeds as `<text:line-break/>`, including space runs split across neighbouring runs. `<text:p>`, `<text:h>`, `<text:span>` and `<text:a>` are serialized without line breaks between their children.
+
 ## [0.15.1] - 2026-12-29
 
 ### Security
