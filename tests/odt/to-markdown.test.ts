@@ -31,7 +31,7 @@
 // - T4: S1–S4 (Scott, 2026-10-18): < and & join the text escape set; the
 //   table-cell escaper is the text-context escaping plus |.
 // - T4: Q4 (Scott, 2026-10-20): a newline in a GFM cell becomes a space.
-// - T3: marked 18.0.12 and markdown-it 14.3.0 at defaults, internal
+// - T3: marked 18.4.5 and markdown-it 14.3.0 at defaults, internal
 //   measurements P1–P6 (the T3 artifact is not yet written; those rows are
 //   the record).
 
@@ -552,7 +552,7 @@ describe('emitted: link destinations, allowed (plan §9 "Destination sites", "Cl
       "t",
       "a&amp;b",
       "[t](a\\&amp;b)",
-      "T3: marked 18.0.12, internal measurement P3",
+      "T3: marked 18.4.5, internal measurement P3",
     ],
     [
       "P3.2",
@@ -560,7 +560,7 @@ describe('emitted: link destinations, allowed (plan §9 "Destination sites", "Cl
       "t",
       "https://x.test/?q=1&amp;r=2",
       "[t](https://x.test/?q=1\\&amp;r=2)",
-      "T3: marked 18.0.12, internal measurement P3",
+      "T3: marked 18.4.5, internal measurement P3",
     ],
     [
       "M2-l89",
@@ -861,7 +861,7 @@ const BLOCKED_IMAGES: readonly [string, string][] = [
 
 describe('renderer: blocked destinations render as literal text (plan §9 "Blocked output form")', () => {
   // T4: R2 blocked-scheme output shape (Scott, 2026-10-18): nothing live.
-  // T3: marked 18.0.12 and markdown-it 14.3.0 at defaults, probe 3 H1/H2.
+  // T3: marked 18.4.5 and markdown-it 14.3.0 at defaults, probe 3 H1/H2.
   const cases: [string, string][] = [
     ...BLOCKED_LINKS.map(([id, m]): [string, string] => [
       `${id} link ${JSON.stringify(m)}`,
@@ -885,7 +885,7 @@ describe('renderer: text context in a GFM table cell (plan §9 "Text context (D,
   it("CELL-S1: the cell's Markdown, rendered by marked, contains no <script> element", () => {
     // T4: S1–S4 (Scott, 2026-10-18): with S1, a table cell carries no live tag
     // (plan §9 "Text context": "including in a table cell (S1): single
-    // backslash, no live tag"). T3: marked 18.0.12 at defaults passes raw HTML
+    // backslash, no live tag"). T3: marked 18.4.5 at defaults passes raw HTML
     // through (v1 §8 probe; v2 table-cell probe Part A).
     const hasScript = (n: P5Node): boolean =>
       n.tagName === "script" || (n.childNodes ?? []).some(hasScript);
@@ -949,7 +949,7 @@ describe('renderer: parse-layer oracle (plan §9 "Parse-layer oracle")', () => {
 });
 
 describe('renderer: reference-shaped allowed models (plan §9 "Reference-shaped allowed models (marked T3)")', () => {
-  // T3: marked 18.0.12, internal measurement P3.1/P3.2: marked's final
+  // T3: marked 18.4.5, internal measurement P3.1/P3.2: marked's final
   // attribute is the decoded view; markdown-it's is the model.
   it.each([
     ["P3.1", "a&amp;b", "a&b"],
