@@ -1,7 +1,7 @@
 // Markdown emitter: link and image destinations, the text context and field
 // values (plan §9 rows). Imports only the canonical public path plus the two
 // test-only renderers pinned as devDependencies (marked is a runtime
-// dependency; markdown-it 14.3.0 and parse5 5.1.1 are exact dev pins).
+// dependency; markdown-it 14.5.0 and parse5 5.1.1 are exact dev pins).
 //
 // Every expected string below is the expected= value of its row in the
 // derivation output that the plan's red/green record cites, by row ID.
@@ -31,7 +31,7 @@
 // - T4: S1–S4 (Scott, 2026-10-18): < and & join the text escape set; the
 //   table-cell escaper is the text-context escaping plus |.
 // - T4: Q4 (Scott, 2026-10-20): a newline in a GFM cell becomes a space.
-// - T3: marked 18.4.5 and markdown-it 14.3.0 at defaults, internal
+// - T3: marked 18.4.5 and markdown-it 14.5.0 at defaults, internal
 //   measurements P1–P6 (the T3 artifact is not yet written; those rows are
 //   the record).
 
@@ -861,7 +861,7 @@ const BLOCKED_IMAGES: readonly [string, string][] = [
 
 describe('renderer: blocked destinations render as literal text (plan §9 "Blocked output form")', () => {
   // T4: R2 blocked-scheme output shape (Scott, 2026-10-18): nothing live.
-  // T3: marked 18.4.5 and markdown-it 14.3.0 at defaults, probe 3 H1/H2.
+  // T3: marked 18.4.5 and markdown-it 14.5.0 at defaults, probe 3 H1/H2.
   const cases: [string, string][] = [
     ...BLOCKED_LINKS.map(([id, m]): [string, string] => [
       `${id} link ${JSON.stringify(m)}`,
