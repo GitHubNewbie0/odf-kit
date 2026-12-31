@@ -1,6 +1,6 @@
 // HTML attribute character-reference decoder (plan §0.4, §5): the shipped
 // decoder must agree with an HTML parser's decoding of the same raw attribute.
-// parse5 5.1.1 (an exact dev pin) is the corroborator; the HTML Standard
+// parse5 8.1.1 (an exact dev pin) is the corroborator; the HTML Standard
 // adjudicates any divergence.
 //
 // T1: HTML Standard (html-spec.txt, Last Updated 20 October 2026), §13.2.5
@@ -14,7 +14,7 @@
 // T3: internal measurement P4.1–P4.10 (raw attributes and parse5's decoding).
 
 import { describe, it, expect } from "@jest/globals";
-import parse5 from "parse5";
+import * as parse5 from "parse5";
 import { decodeAttributeCharRefs } from "../../src/odt/to-markdown/char-refs.js";
 
 interface P5Node {

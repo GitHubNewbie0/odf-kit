@@ -1,7 +1,7 @@
 // Markdown emitter: link and image destinations, the text context and field
 // values (plan §9 rows). Imports only the canonical public path plus the two
 // test-only renderers pinned as devDependencies (marked is a runtime
-// dependency; markdown-it 14.5.0 and parse5 5.1.1 are exact dev pins).
+// dependency; markdown-it 14.5.0 and parse5 8.1.1 are exact dev pins).
 //
 // Every expected string below is the expected= value of its row in the
 // derivation output that the plan's red/green record cites, by row ID.
@@ -38,7 +38,7 @@
 import { describe, it, expect } from "@jest/globals";
 import { marked } from "marked";
 import MarkdownIt from "markdown-it";
-import parse5 from "parse5";
+import * as parse5 from "parse5";
 import { modelToMarkdown } from "../../src/odt/to-markdown/index.js";
 
 type Model = Parameters<typeof modelToMarkdown>[0];

@@ -48,7 +48,7 @@
 // condition property below is shown failing that way in the S4 record.
 
 import fc from "fast-check";
-import parse5 from "parse5";
+import * as parse5 from "parse5";
 import { parse as parseCss, tokenize, tokenTypes } from "css-tree";
 import { checkDeclarationValue } from "../../src/core/css/index.js";
 import { isBelowZero } from "../../src/core/length.js";
