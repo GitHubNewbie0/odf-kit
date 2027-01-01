@@ -890,7 +890,7 @@ describe("buildRegistry Tier 3 — graphicProps", () => {
   // Import dynamically to keep the test focused on the public registry API
   test("style:graphic-properties attributes land in graphicProps", async () => {
     const { buildRegistry, resolve } = await import("../../src/odt/read/registry.js");
-    const { parseXml } = await import("../../src/odt/read/xml-parser.js");
+    const { parseXml } = await import("../../src/core/xml-read/index.js");
 
     const root = parseXml(
       "<office:document-content>" +
@@ -910,7 +910,7 @@ describe("buildRegistry Tier 3 — graphicProps", () => {
 
   test("graphicProps is empty for styles with no graphic-properties element", async () => {
     const { buildRegistry, resolve } = await import("../../src/odt/read/registry.js");
-    const { parseXml } = await import("../../src/odt/read/xml-parser.js");
+    const { parseXml } = await import("../../src/core/xml-read/index.js");
 
     const root = parseXml(
       "<office:document-content>" +
@@ -932,7 +932,7 @@ describe("buildRegistry Tier 3 — graphicProps", () => {
 
   test("graphicProps is inherited through style chain", async () => {
     const { buildRegistry, resolve } = await import("../../src/odt/read/registry.js");
-    const { parseXml } = await import("../../src/odt/read/xml-parser.js");
+    const { parseXml } = await import("../../src/core/xml-read/index.js");
 
     const root = parseXml(
       "<office:document-content>" +

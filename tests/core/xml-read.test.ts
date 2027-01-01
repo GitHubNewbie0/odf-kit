@@ -1,5 +1,5 @@
-import { parseXml } from "../../src/odt/read/xml-parser.js";
-import type { XmlElementNode } from "../../src/odt/read/xml-parser.js";
+import { parseXml } from "../../src/core/xml-read/index.js";
+import type { XmlElementNode } from "../../src/core/xml-read/index.js";
 
 // ============================================================
 // Basic structure

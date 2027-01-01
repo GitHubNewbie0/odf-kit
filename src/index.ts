@@ -32,7 +32,7 @@ export { docxToOdt } from "./docx/to-odt/index.js";
 
 // ── HTML input utilities ─────────────────────────────────────────────────
 export { odfKitNormalizer } from "./html/normalize/index.js";
-export { odfKitParser } from "./odt/read/xml-parser.js";
+export { odfKitParser } from "./html/parse/index.js";
 
 export { VERSION } from "./version.js";
 

@@ -24,9 +24,9 @@ import { describe, expect, test } from "@jest/globals";
 import { readdirSync, readFileSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
 import * as registryModule from "../../src/odt/read/registry.js";
-import * as xmlModule from "../../src/odt/read/xml-parser.js";
+import * as xmlModule from "../../src/core/xml-read/index.js";
 import { buildRegistry, resolve } from "../../src/odt/read/registry.js";
-import { parseXml } from "../../src/odt/read/xml-parser.js";
+import { parseXml } from "../../src/core/xml-read/index.js";
 import { excerpt } from "../../src/core/index.js";
 import { HOSTILE_TIMEOUT_MS, runHostile } from "../hostile-case.js";
 
@@ -136,7 +136,7 @@ const REGISTRY_PROBE = String.raw`async ({ registry, xml }, input) =>
 
 const MODULES = {
   registry: ["odt/read/registry", registryModule],
-  xml: ["odt/read/xml-parser", xmlModule],
+  xml: ["core/xml-read/index", xmlModule],
 } as const;
 
 interface Case {

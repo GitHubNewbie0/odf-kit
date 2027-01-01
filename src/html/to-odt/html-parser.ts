@@ -21,8 +21,8 @@
  * if no resolution method is available or returns undefined.
  */
 
-import { odfKitParser } from "../../odt/read/xml-parser.js";
-import type { XmlElementNode, XmlNode } from "../../odt/read/xml-parser.js";
+import { odfKitParser } from "../parse/index.js";
+import type { XmlElementNode, XmlNode } from "../../core/xml-read/index.js";
 import { odfKitNormalizer } from "../normalize/index.js";
 import type { Normalizer, Parser } from "../../types/public.js";
 import type { OdtDocument } from "../../build-or-fill/build-odt/document.js";

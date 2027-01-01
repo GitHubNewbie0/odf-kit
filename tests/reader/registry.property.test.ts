@@ -26,7 +26,7 @@
 import { test } from "@jest/globals";
 import fc from "fast-check";
 import * as registryModule from "../../src/odt/read/registry.js";
-import * as xmlModule from "../../src/odt/read/xml-parser.js";
+import * as xmlModule from "../../src/core/xml-read/index.js";
 import { HOSTILE_TIMEOUT_MS, runHostile } from "../hostile-case.js";
 
 // ─── Seed ──────────────────────────────────────────────────────────────
@@ -285,7 +285,7 @@ test(
       probe: PROBE,
       modules: {
         registry: ["odt/read/registry", registryModule],
-        xml: ["odt/read/xml-parser", xmlModule],
+        xml: ["core/xml-read/index", xmlModule],
       },
       input: { cases: generated.map((c) => ({ ...documents(c), queries: queries(c) })) },
       expected: generated.map(oracle),

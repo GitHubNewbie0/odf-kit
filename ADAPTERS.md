@@ -439,7 +439,7 @@ import type { Parser, Normalizer, ParsedHtmlTree } from "odf-kit/types";
 ### `ParsedHtmlTree`
 
 Aliased from the internal `XmlElementNode` type in
-`src/odt/read/xml-parser.ts`. Structure:
+`src/core/xml-read/parser.ts`. Structure:
 
 ```ts
 interface XmlElementNode {

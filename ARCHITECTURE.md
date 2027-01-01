@@ -28,7 +28,8 @@ src/
 │   └── to-html/            #   odsToHtml, renderOdsHtml
 ├── html/                   # HTML as input
 │   ├── to-odt/             #   htmlToOdt (+ the HTML parser)
-│   └── normalize/          #   odfKitNormalizer + the seven rules
+│   ├── normalize/          #   odfKitNormalizer + the seven rules
+│   └── parse/              #   odfKitParser, the default parser (INTERNAL)
 ├── markdown/to-odt/        # markdownToOdt
 ├── tiptap/to-odt/          # tiptapToOdt
 ├── lexical/to-odt/         # lexicalToOdt (+ walker/, util/, css/)
@@ -92,7 +93,7 @@ step (types). Aliases are not deprecated and carry no removal timeline.
 ## Internal modules
 
 `src/core/` is deliberately unpublished: packaging, style synthesis, XML
-helpers, metadata, the exact-rational length engine (BigInt rationals
+helpers, the XML reader (`src/core/xml-read/`), metadata, the exact-rational length engine (BigInt rationals
 and intervals — no floating point anywhere in length arithmetic), and the
 CSS declaration-value check (`src/core/css/`) that both HTML renderers run
 on every value they write into a `style` attribute. The

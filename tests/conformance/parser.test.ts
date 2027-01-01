@@ -9,14 +9,14 @@
  * For the contract specification (what every conforming parser must
  * satisfy), see ADAPTERS.md.
  *
- * The unit tests in tests/reader/xml-parser.test.ts cover odf-kit-specific
+ * The unit tests in tests/core/xml-read.test.ts cover odf-kit-specific
  * implementation details. This battery covers contract-level invariants
  * every parser must satisfy.
  *
  * @module
  */
 
-import { odfKitParser } from "../../src/odt/read/xml-parser.js";
+import { odfKitParser } from "../../src/html/parse/index.js";
 import type { Parser } from "../../src/types/public.js";
 
 /**

@@ -1,4 +1,4 @@
-import { parseXml } from "../../src/odt/read/xml-parser.js";
+import { parseXml } from "../../src/core/xml-read/index.js";
 import { buildRegistry, resolve, resolveFontFamily } from "../../src/odt/read/registry.js";
 import type { StyleRegistry } from "../../src/odt/read/registry.js";
 

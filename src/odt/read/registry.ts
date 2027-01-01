@@ -33,7 +33,7 @@
  */
 
 import { excerpt } from "../../core/index.js";
-import type { XmlElementNode } from "./xml-parser.js";
+import type { XmlElementNode } from "../../core/xml-read/index.js";
 
 // ============================================================
 // Public types

@@ -44,7 +44,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Dogfood: parse the spec's schemas with odf-kit's own XML parser.
-import { parseXml } from "../dist/odt/read/xml-parser.js";
+import { parseXml } from "../dist/core/xml-read/index.js";
 
 // T4: bump on any change that alters the generated output.
 const EXTRACTOR_VERSION = "1.1.0";

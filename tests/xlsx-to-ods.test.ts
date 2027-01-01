@@ -10,8 +10,8 @@ import {
 } from "../src/xlsx/to-ods/reader.js";
 import { xlsxToOds } from "../src/xlsx/to-ods/index.js";
 import { readOds } from "../src/ods-reader/index.js";
-import { parseXml } from "../src/odt/read/xml-parser.js";
-import type { XmlElementNode } from "../src/odt/read/xml-parser.js";
+import { parseXml } from "../src/core/xml-read/index.js";
+import type { XmlElementNode } from "../src/core/xml-read/index.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────
 

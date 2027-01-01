@@ -33,8 +33,8 @@
  */
 
 import { unzipSync, strFromU8 } from "fflate";
-import { parseXml } from "./xml-parser.js";
-import type { XmlElementNode, XmlNode } from "./xml-parser.js";
+import { parseXml } from "../../core/xml-read/index.js";
+import type { XmlElementNode, XmlNode } from "../../core/xml-read/index.js";
 import { buildRegistry, resolve, resolveFontFamily } from "./registry.js";
 import type { PropertyBag, StyleRegistry } from "./registry.js";
 import { renderOdtHtml } from "../to-html/html-renderer.js";

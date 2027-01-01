@@ -15,8 +15,6 @@
  * Exported for unit testing and for use by the ODT parser.
  */
 
-import type { Parser } from "../../types/public.js";
-
 /** An element node in the XML tree. */
 export interface XmlElementNode {
   type: "element";
@@ -271,12 +269,3 @@ export function parseXml(xml: string): XmlElementNode {
 
   return root;
 }
-
-/**
- * The odf-kit default parser. Exposes parseXml as a function conforming to
- * the public Parser contract type, suitable for use as the default value
- * of the `parser` option in htmlToOdt and related APIs.
- *
- * For substituting alternative parsers (e.g. parse5), see ADAPTERS.md.
- */
-export const odfKitParser: Parser = (xml) => parseXml(xml);

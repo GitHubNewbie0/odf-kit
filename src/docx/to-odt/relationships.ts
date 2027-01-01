@@ -17,7 +17,7 @@
  *   </Relationships>
  */
 
-import { parseXml } from "../../odt/read/xml-parser.js";
+import { parseXml } from "../../core/xml-read/index.js";
 import type { RelationshipMap, RelationshipEntry } from "./types.js";
 
 /**
