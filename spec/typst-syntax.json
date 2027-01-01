@@ -4,7 +4,7 @@
     "file": "typst-syntax.json",
     "extractor": {
       "name": "tools/extract-typst-syntax.mjs",
-      "version": "1.12.0"
+      "version": "1.13.0"
     },
     "authority": {
       "format": "Typst",

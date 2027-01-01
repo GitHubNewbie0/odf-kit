@@ -45,7 +45,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T4: bump on any change that alters the generated output.
-const EXTRACTOR_VERSION = "1.12.0";
+const EXTRACTOR_VERSION = "1.13.0";
 const EXTRACTOR_NAME = "tools/extract-typst-syntax.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -1601,7 +1601,12 @@ function show(s) {
     .map((c) => "U+" + c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0"))
     .join(" ");
 }
-const cell = (s) => s.replace(/\|/g, "\\|");
+// A string for a table cell, shown character for character: every ASCII
+// punctuation character (T1: GFM 0.29-gfm §2.1, gfm.txt l.506-511: U+0021-002F,
+// U+003A-0040, U+005B-0060, U+007B-007E) gets one backslash, which makes it
+// read as itself (§6.1, l.7508); a pipe in a cell is escaped so (§4.10,
+// l.4575). One pass, so no escape is doubled.
+const cell = (s) => s.replace(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/g, "\\$&");
 
 /** The fewest trailing path segments that name the file among the files used (lib.rs, mod.rs). */
 function shortName(file) {
@@ -1643,7 +1648,7 @@ function markdown() {
       const chars = r.chars.length ? r.chars.map(show).join(" ") : "(the whole value)";
       let when = cell(r.when);
       if (r.writerWhen !== undefined) {
-        when += `<br>**Writer acts when** (${r.choice}): ${cell(r.writerWhen)}`;
+        when += `<br>**Writer acts when** (${cell(r.choice)}): ${cell(r.writerWhen)}`;
       }
       when += `<br>**Effect:** ${cell(r.effect)}`;
       if (r.literal !== undefined) when += `<br>**Literal set parsed:** ${r.literal.map(show).join(" ")}`;
@@ -1653,7 +1658,7 @@ function markdown() {
             `\`${shortName(s.file)}:${s.lines}\` \`${s.sha256.slice(0, 12)}\`${s.root === RUST_ROOT ? " (Rust)" : ""}`,
         )
         .join("<br>");
-      add(`| \`${r.id}\` | ${chars} | ${when} | ${r.writer} | ${sources} |`);
+      add(`| \`${r.id}\` | ${chars} | ${when} | ${cell(r.writer)} | ${sources} |`);
     }
   }
   add("", "## The text-stop table", "");
