@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The minimum `marked` is now 18.0.2.** `package.json` asked for `marked` `^18.0.0`, a range that still admitted 18.0.0 and 18.0.1. Those two versions are affected by a flaw in marked's tokenizer that lets a three-byte input exhaust memory ([GHSA-6v9c-7cg6-27q7](https://github.com/markedjs/marked/security/advisories/GHSA-6v9c-7cg6-27q7), CVE-2026-41680); 18.0.2 fixed it. The range is now `^18.0.2`. odf-kit uses `marked` in `markdownToOdt`. An install that already resolves `marked` to 18.0.2 or later does not change, and nothing in odf-kit's own code changes.
+
 ## [0.15.1] - 2026-12-29
 
 ### Security
